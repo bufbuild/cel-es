@@ -97,18 +97,16 @@ describe("#simpleFold with a multi-char case mapping of an astral rune", () => {
 
   // End-to-end check against the real U+1DF95 on hosts with Unicode 18 data.
   const unicodeMajor = Number.parseInt(process.versions.unicode ?? "0", 10);
-  test(
-    "U+1DF95 compiles on a Unicode 18 host",
-    { skip: unicodeMajor < 18 && "requires Unicode 18 data (ICU 79)" },
-    () => {
-      const ligature = 0x1df95;
-      assert.strictEqual(String.fromCodePoint(ligature).toUpperCase(), "SS");
-      assert.strictEqual(simpleFold(ligature), ligature);
-      assert.strictEqual(RE2JS.compile("(?i)^\\x{1DF95}$").matches("S"), false);
-      assert.strictEqual(
-        RE2JS.compile("^\\p{L}$").matches(String.fromCodePoint(ligature)),
-        true,
-      );
-    },
-  );
+  test("U+1DF95 compiles on a Unicode 18 host", {
+    skip: unicodeMajor < 18 && "requires Unicode 18 data (ICU 79)",
+  }, () => {
+    const ligature = 0x1df95;
+    assert.strictEqual(String.fromCodePoint(ligature).toUpperCase(), "SS");
+    assert.strictEqual(simpleFold(ligature), ligature);
+    assert.strictEqual(RE2JS.compile("(?i)^\\x{1DF95}$").matches("S"), false);
+    assert.strictEqual(
+      RE2JS.compile("^\\p{L}$").matches(String.fromCodePoint(ligature)),
+      true,
+    );
+  });
 });
