@@ -1,5 +1,5 @@
 {
-  "$schema": "https://biomejs.dev/schemas/1.9.4/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
   "vcs": {
     "enabled": false,
     "clientKind": "git",
@@ -7,14 +7,30 @@
   },
   "files": {
     "ignoreUnknown": false,
-    "ignore": ["tsconfig.*.json", "src/gen/**", "packages/*/dist/**", ".turbo"]
+    "includes": [
+      "**",
+      "!**/tsconfig.*.json",
+      "!**/src/gen",
+      "!**/dist",
+      "!**/.turbo"
+    ]
   },
   "formatter": {
     "indentStyle": "space"
   },
+  "overrides": [
+    {
+      "includes": ["**/package.json"],
+      "json": {
+        "formatter": {
+          "expand": "auto"
+        }
+      }
+    }
+  ],
   "linter": {
     "rules": {
-      "recommended": true,
+      "preset": "recommended",
       "style": {
         "useTemplate": "off",
         "useConst": "off",
