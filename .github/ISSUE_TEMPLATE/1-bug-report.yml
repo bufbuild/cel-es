@@ -26,16 +26,15 @@ body:
       label: Environment
       description: |
         Optional. The versions you use and where your code runs.
-        - Packages: the output of `npm ls @bufbuild/cel @bufbuild/protobuf @bufbuild/protoc-gen-es typescript`
-        - Compiler: the output of `buf --version` or `protoc --version`
+        - Packages: the output of `npm ls @bufbuild/cel @bufbuild/cel-spec @bufbuild/re2 @bufbuild/protobuf typescript`
         - Runtime and version: Node.js, Bun, or a browser
       placeholder: |
+        ├── @bufbuild/cel-spec@0.6.2
         ├── @bufbuild/cel@0.6.2
         ├── @bufbuild/protobuf@2.14.0
-        ├── @bufbuild/protoc-gen-es@2.14.0
+        ├── @bufbuild/re2@0.6.2
         └── typescript@6.0.3
 
-        buf 1.72.0
         Node.js v24.5.0
       render: text
   - type: textarea
