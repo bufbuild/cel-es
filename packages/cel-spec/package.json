@@ -41,7 +41,7 @@
     "attw": "attw --pack",
     "license-header": "license-header"
   },
-  "upstreamCelSpecRef": "v0.25.1",
+  "upstreamCelSpecRef": "v0.26.0",
   "type": "module",
   "sideEffects": false,
   "exports": {

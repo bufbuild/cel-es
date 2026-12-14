@@ -2,7 +2,7 @@
 
 This package provides CEL definitions and test data from
 [the CEL specification](https://github.com/google/cel-spec)
-(<!-- upstreamCelSpecRef -->v0.25.1<!-- upstreamCelSpecRef -->).
+(<!-- upstreamCelSpecRef -->v0.26.0<!-- upstreamCelSpecRef -->).
 
 CEL uses Protocol Buffer definitions for parsed expressions. For example, the
 message `cel.expr.ParsedExpr` provides an abstract representation of a parsed
