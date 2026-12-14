@@ -27,7 +27,10 @@ In addition to CEL's conformance test data, this package also exports parser
 tests extracted from [`cel-go`](https://github.com/google/cel-go):
 
 ```ts
-import { getParsingSuite, getComprehensionSuite } from "@bufbuild/cel-spec/testdata/tests.js";
+import {
+  getParsingSuite,
+  getComprehensionSuite,
+} from "@bufbuild/cel-spec/testdata/tests.js";
 ```
 
 ## Incremental approach

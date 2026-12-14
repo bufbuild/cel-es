@@ -406,10 +406,13 @@ const code = [
   "  }",
   '  let kind: "category" | "script" | null = null',
   "  let pattern: string | null = null",
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: These are template placeholders in generated source.
   '  if (STABLE_CATEGORY_NAMES.has(name)) { kind = "category"; pattern = `\\\\p{General_Category=${name}}` }',
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: These are template placeholders in generated source.
   '  else if (STABLE_SCRIPT_NAMES.has(name)) { kind = "script"; pattern = `\\\\p{Script=${name}}` }',
   "  else return null",
   "",
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: This template expression is emitted into generated source.
   "  const cacheKey = `${kind}:${name}`",
   "  const cached = _sweepCache.get(cacheKey)",
   "  if (cached) return cached",
