@@ -11,6 +11,7 @@ Rules for any code written.
 - Avoid magic numbers and strings by extracting recurring or meaningful values into named constants or enums. Derive the constant when reasonable.
 - For libraries, bundle size is extremely important, so treat added code as a cost the change must earn.
 - Never edit generated `*_pb.ts` files; change the protos and run `npm run all`.
+- Never edit the generated parser `packages/cel/src/parser.ts`; change `packages/cel/src/cel.peggy` and run `npm run generate -w packages/cel`.
 
 ## Comments
 
