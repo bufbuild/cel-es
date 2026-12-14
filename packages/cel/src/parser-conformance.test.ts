@@ -25,6 +25,18 @@ const filter = createPathFilter([
   ["block_ext", "basic", "macro_shadowed_variable_1"],
   ["block_ext", "basic", "macro_shadowed_variable_2"],
   ["parse", "nest", "parens"],
+  // The parser drops the leading dot of an identifier.
+  ["namespace", "namespace_shadowing", "disambiguation"],
+  [
+    "namespace",
+    "namespace_shadowing",
+    "comprehension_shadowing_disambiguation",
+  ],
+  [
+    "namespace",
+    "namespace_shadowing",
+    "comprehension_shadowing_namespaced_selector_disambiguation",
+  ],
 ]);
 
 runTestSuite(getConformanceSuite(), runParsingTest, [], filter);

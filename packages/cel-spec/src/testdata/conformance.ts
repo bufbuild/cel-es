@@ -454,17 +454,6 @@ export const tests: SerializedIncrementalTestSuite = {
               error:
                 "ERROR: \u003cinput\u003e:1:10: undeclared reference to 'f_unknown' (in container '')\n | f_unknown(17)\n | .........^",
             },
-            {
-              original: {
-                name: "unbound_is_runtime_error",
-                expr: "f_unknown(17) || true",
-                disableCheck: true,
-                value: { boolValue: true },
-              },
-              ast: "_||_(\n  f_unknown(\n    17^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#,\n  true^#*expr.Constant_BoolValue#\n)^#*expr.Expr_CallExpr#",
-              error:
-                "ERROR: \u003cinput\u003e:1:10: undeclared reference to 'f_unknown' (in container '')\n | f_unknown(17) || true\n | .........^",
-            },
           ],
         },
         {
@@ -575,6 +564,59 @@ export const tests: SerializedIncrementalTestSuite = {
               ast: "cel^#*expr.Expr_IdentExpr#.bind(\n  valid_elems^#*expr.Expr_IdentExpr#,\n  [\n    1^#*expr.Constant_Int64Value#,\n    2^#*expr.Constant_Int64Value#,\n    3^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#,\n  !_(\n    __comprehension__(\n      // Variable\n      e,\n      // Target\n      [\n        4^#*expr.Constant_Int64Value#,\n        5^#*expr.Constant_Int64Value#\n      ]^#*expr.Expr_ListExpr#,\n      // Accumulator\n      @result,\n      // Init\n      false^#*expr.Constant_BoolValue#,\n      // LoopCondition\n      @not_strictly_false(\n        !_(\n          @result^#*expr.Expr_IdentExpr#\n        )^#*expr.Expr_CallExpr#\n      )^#*expr.Expr_CallExpr#,\n      // LoopStep\n      _||_(\n        @result^#*expr.Expr_IdentExpr#,\n        @in(\n          e^#*expr.Expr_IdentExpr#,\n          valid_elems^#*expr.Expr_IdentExpr#\n        )^#*expr.Expr_CallExpr#\n      )^#*expr.Expr_CallExpr#,\n      // Result\n      @result^#*expr.Expr_IdentExpr#)^#*expr.Expr_ComprehensionExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
               checkedAst:
                 "__comprehension__(\n  // Variable\n  #unused,\n  // Target\n  []~list(dyn),\n  // Accumulator\n  valid_elems,\n  // Init\n  [\n    1~int,\n    2~int,\n    3~int\n  ]~list(int),\n  // LoopCondition\n  false~bool,\n  // LoopStep\n  valid_elems~list(int)^valid_elems,\n  // Result\n  !_(\n    __comprehension__(\n      // Variable\n      e,\n      // Target\n      [\n        4~int,\n        5~int\n      ]~list(int),\n      // Accumulator\n      @result,\n      // Init\n      false~bool,\n      // LoopCondition\n      @not_strictly_false(\n        !_(\n          @result~bool^@result\n        )~bool^logical_not\n      )~bool^not_strictly_false,\n      // LoopStep\n      _||_(\n        @result~bool^@result,\n        @in(\n          e~int^e,\n          valid_elems~list(int)^valid_elems\n        )~bool^in_list\n      )~bool^logical_or,\n      // Result\n      @result~bool^@result)~bool\n  )~bool^logical_not)~bool",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "shadowing",
+                expr: "cel.bind(x, 0, x == 0)",
+                typeEnv: [
+                  { name: "x", ident: { type: { primitive: "INT64" } } },
+                ],
+                bindings: { x: { value: { int64Value: "1" } } },
+                value: { boolValue: true },
+              },
+              ast: "cel^#*expr.Expr_IdentExpr#.bind(\n  x^#*expr.Expr_IdentExpr#,\n  0^#*expr.Constant_Int64Value#,\n  _==_(\n    x^#*expr.Expr_IdentExpr#,\n    0^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "__comprehension__(\n  // Variable\n  #unused,\n  // Target\n  []~list(dyn),\n  // Accumulator\n  x,\n  // Init\n  0~int,\n  // LoopCondition\n  false~bool,\n  // LoopStep\n  x~int^x,\n  // Result\n  _==_(\n    x~int^x,\n    0~int\n  )~bool^equals)~bool",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "shadowing_namespace_resolution",
+                expr: "cel.bind(x, 0, x == 0)",
+                typeEnv: [
+                  {
+                    name: "com.example.x",
+                    ident: { type: { primitive: "INT64" } },
+                  },
+                ],
+                container: "com.example",
+                bindings: { "com.example.x": { value: { int64Value: "1" } } },
+                value: { boolValue: true },
+              },
+              ast: "cel^#*expr.Expr_IdentExpr#.bind(\n  x^#*expr.Expr_IdentExpr#,\n  0^#*expr.Constant_Int64Value#,\n  _==_(\n    x^#*expr.Expr_IdentExpr#,\n    0^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "__comprehension__(\n  // Variable\n  #unused,\n  // Target\n  []~list(dyn),\n  // Accumulator\n  x,\n  // Init\n  0~int,\n  // LoopCondition\n  false~bool,\n  // LoopStep\n  com.example.x~int^com.example.x,\n  // Result\n  _==_(\n    com.example.x~int^com.example.x,\n    0~int\n  )~bool^equals)~bool",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "shadowing_namespace_resolution_selector",
+                expr: "cel.bind(x, {'y': 0}, x.y == 0)",
+                typeEnv: [
+                  {
+                    name: "com.example.x.y",
+                    ident: { type: { primitive: "INT64" } },
+                  },
+                ],
+                container: "com.example",
+                bindings: { "com.example.x.y": { value: { int64Value: "1" } } },
+                value: { boolValue: true },
+              },
+              ast: 'cel^#*expr.Expr_IdentExpr#.bind(\n  x^#*expr.Expr_IdentExpr#,\n  {\n    "y"^#*expr.Constant_StringValue#:0^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#,\n  _==_(\n    x^#*expr.Expr_IdentExpr#.y^#*expr.Expr_SelectExpr#,\n    0^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '__comprehension__(\n  // Variable\n  #unused,\n  // Target\n  []~list(dyn),\n  // Accumulator\n  x,\n  // Init\n  {\n    "y"~string:0~int\n  }~map(string, int),\n  // LoopCondition\n  false~bool,\n  // LoopStep\n  x~map(string, int)^x,\n  // Result\n  _==_(\n    com.example.x.y~int^com.example.x.y,\n    0~int\n  )~bool^equals)~bool',
               type: "bool",
             },
           ],
@@ -1732,6 +1774,28 @@ export const tests: SerializedIncrementalTestSuite = {
             },
             {
               original: {
+                name: "not_eq_double_nan_left",
+                expr: "0.0/0.0 == 1.0",
+                value: { boolValue: false },
+              },
+              ast: "_==_(\n  _/_(\n    0^#*expr.Constant_DoubleValue#,\n    0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#,\n  1^#*expr.Constant_DoubleValue#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  _/_(\n    0~double,\n    0~double\n  )~double^divide_double,\n  1~double\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_eq_double_nan_right",
+                expr: "1.0 == 0.0/0.0",
+                value: { boolValue: false },
+              },
+              ast: "_==_(\n  1^#*expr.Constant_DoubleValue#,\n  _/_(\n    0^#*expr.Constant_DoubleValue#,\n    0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  1~double,\n  _/_(\n    0~double,\n    0~double\n  )~double^divide_double\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
                 name: "not_eq_int_double_nan",
                 expr: "dyn(1) == 0.0/0.0",
                 value: { boolValue: false },
@@ -1743,6 +1807,17 @@ export const tests: SerializedIncrementalTestSuite = {
             },
             {
               original: {
+                name: "not_eq_double_nan_int",
+                expr: "dyn(0.0/0.0) == 1",
+                value: { boolValue: false },
+              },
+              ast: "_==_(\n  dyn(\n    _/_(\n      0^#*expr.Constant_DoubleValue#,\n      0^#*expr.Constant_DoubleValue#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  1^#*expr.Constant_Int64Value#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  dyn(\n    _/_(\n      0~double,\n      0~double\n    )~double^divide_double\n  )~dyn^to_dyn,\n  1~int\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
                 name: "not_eq_uint_double_nan",
                 expr: "dyn(1u) == 0.0/0.0",
                 value: { boolValue: false },
@@ -1750,6 +1825,17 @@ export const tests: SerializedIncrementalTestSuite = {
               ast: "_==_(\n  dyn(\n    1u^#*expr.Constant_Uint64Value#\n  )^#*expr.Expr_CallExpr#,\n  _/_(\n    0^#*expr.Constant_DoubleValue#,\n    0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
               checkedAst:
                 "_==_(\n  dyn(\n    1u~uint\n  )~dyn^to_dyn,\n  _/_(\n    0~double,\n    0~double\n  )~double^divide_double\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_eq_double_nan_uint",
+                expr: "dyn(0.0/0.0) == 1u",
+                value: { boolValue: false },
+              },
+              ast: "_==_(\n  dyn(\n    _/_(\n      0^#*expr.Constant_DoubleValue#,\n      0^#*expr.Constant_DoubleValue#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  1u^#*expr.Constant_Uint64Value#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  dyn(\n    _/_(\n      0~double,\n      0~double\n    )~double^divide_double\n  )~dyn^to_dyn,\n  1u~uint\n)~bool^equals",
               type: "bool",
             },
             {
@@ -1794,6 +1880,70 @@ export const tests: SerializedIncrementalTestSuite = {
               ast: "_==_(\n  dyn(\n    2^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#,\n  1u^#*expr.Constant_Uint64Value#\n)^#*expr.Expr_CallExpr#",
               checkedAst:
                 "_==_(\n  dyn(\n    2~double\n  )~dyn^to_dyn,\n  1u~uint\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "eq_double_neg_zero",
+                expr: "-0.0 == 0.0",
+                value: { boolValue: true },
+              },
+              ast: "_==_(\n  -0^#*expr.Constant_DoubleValue#,\n  0^#*expr.Constant_DoubleValue#\n)^#*expr.Expr_CallExpr#",
+              checkedAst: "_==_(\n  -0~double,\n  0~double\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "eq_double_zero_neg_zero",
+                expr: "0.0 == -0.0",
+                value: { boolValue: true },
+              },
+              ast: "_==_(\n  0^#*expr.Constant_DoubleValue#,\n  -0^#*expr.Constant_DoubleValue#\n)^#*expr.Expr_CallExpr#",
+              checkedAst: "_==_(\n  0~double,\n  -0~double\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "eq_double_neg_zero_int",
+                expr: "dyn(-0.0) == 0",
+                value: { boolValue: true },
+              },
+              ast: "_==_(\n  dyn(\n    -0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#,\n  0^#*expr.Constant_Int64Value#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  dyn(\n    -0~double\n  )~dyn^to_dyn,\n  0~int\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "eq_int_double_neg_zero",
+                expr: "dyn(0) == -0.0",
+                value: { boolValue: true },
+              },
+              ast: "_==_(\n  dyn(\n    0^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#,\n  -0^#*expr.Constant_DoubleValue#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  dyn(\n    0~int\n  )~dyn^to_dyn,\n  -0~double\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "eq_double_neg_zero_uint",
+                expr: "dyn(-0.0) == 0u",
+                value: { boolValue: true },
+              },
+              ast: "_==_(\n  dyn(\n    -0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#,\n  0u^#*expr.Constant_Uint64Value#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  dyn(\n    -0~double\n  )~dyn^to_dyn,\n  0u~uint\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "eq_uint_double_neg_zero",
+                expr: "dyn(0u) == -0.0",
+                value: { boolValue: true },
+              },
+              ast: "_==_(\n  dyn(\n    0u^#*expr.Constant_Uint64Value#\n  )^#*expr.Expr_CallExpr#,\n  -0^#*expr.Constant_DoubleValue#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  dyn(\n    0u~uint\n  )~dyn^to_dyn,\n  -0~double\n)~bool^equals",
               type: "bool",
             },
             {
@@ -1991,6 +2141,83 @@ export const tests: SerializedIncrementalTestSuite = {
             },
             {
               original: {
+                name: "not_eq_list_double_nan",
+                expr: "[0.0/0.0] == [0.0/0.0]",
+                value: { boolValue: false },
+              },
+              ast: "_==_(\n  [\n    _/_(\n      0^#*expr.Constant_DoubleValue#,\n      0^#*expr.Constant_DoubleValue#\n    )^#*expr.Expr_CallExpr#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    _/_(\n      0^#*expr.Constant_DoubleValue#,\n      0^#*expr.Constant_DoubleValue#\n    )^#*expr.Expr_CallExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  [\n    _/_(\n      0~double,\n      0~double\n    )~double^divide_double\n  ]~list(double),\n  [\n    _/_(\n      0~double,\n      0~double\n    )~double^divide_double\n  ]~list(double)\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_eq_nested_list_double_nan",
+                expr: "[[0.0/0.0]] == [[0.0/0.0]]",
+                value: { boolValue: false },
+              },
+              ast: "_==_(\n  [\n    [\n      _/_(\n        0^#*expr.Constant_DoubleValue#,\n        0^#*expr.Constant_DoubleValue#\n      )^#*expr.Expr_CallExpr#\n    ]^#*expr.Expr_ListExpr#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    [\n      _/_(\n        0^#*expr.Constant_DoubleValue#,\n        0^#*expr.Constant_DoubleValue#\n      )^#*expr.Expr_CallExpr#\n    ]^#*expr.Expr_ListExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  [\n    [\n      _/_(\n        0~double,\n        0~double\n      )~double^divide_double\n    ]~list(double)\n  ]~list(list(double)),\n  [\n    [\n      _/_(\n        0~double,\n        0~double\n      )~double^divide_double\n    ]~list(double)\n  ]~list(list(double))\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_eq_nested_list_map_double_nan",
+                expr: "[{'k': [0.0/0.0]}] == [{'k': [0.0/0.0]}]",
+                value: { boolValue: false },
+              },
+              ast: '_==_(\n  [\n    {\n      "k"^#*expr.Constant_StringValue#:[\n        _/_(\n          0^#*expr.Constant_DoubleValue#,\n          0^#*expr.Constant_DoubleValue#\n        )^#*expr.Expr_CallExpr#\n      ]^#*expr.Expr_ListExpr#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    {\n      "k"^#*expr.Constant_StringValue#:[\n        _/_(\n          0^#*expr.Constant_DoubleValue#,\n          0^#*expr.Constant_DoubleValue#\n        )^#*expr.Expr_CallExpr#\n      ]^#*expr.Expr_ListExpr#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '_==_(\n  [\n    {\n      "k"~string:[\n        _/_(\n          0~double,\n          0~double\n        )~double^divide_double\n      ]~list(double)\n    }~map(string, list(double))\n  ]~list(map(string, list(double))),\n  [\n    {\n      "k"~string:[\n        _/_(\n          0~double,\n          0~double\n        )~double^divide_double\n      ]~list(double)\n    }~map(string, list(double))\n  ]~list(map(string, list(double)))\n)~bool^equals',
+              type: "bool",
+            },
+            {
+              original: {
+                name: "eq_list_double_neg_zero",
+                expr: "[-0.0] == [0.0]",
+                value: { boolValue: true },
+              },
+              ast: "_==_(\n  [\n    -0^#*expr.Constant_DoubleValue#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    0^#*expr.Constant_DoubleValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  [\n    -0~double\n  ]~list(double),\n  [\n    0~double\n  ]~list(double)\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "eq_list_mixed_type_neg_zero",
+                expr: "[-0.0, 1] == [0, 1.0]",
+                value: { boolValue: true },
+              },
+              ast: "_==_(\n  [\n    -0^#*expr.Constant_DoubleValue#,\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    0^#*expr.Constant_Int64Value#,\n    1^#*expr.Constant_DoubleValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  [\n    -0~double,\n    1~int\n  ]~list(dyn),\n  [\n    0~int,\n    1~double\n  ]~list(dyn)\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "eq_list_mixed_type_neg_zero_uint",
+                expr: "[-0.0, 1u] == [0u, 1.0]",
+                value: { boolValue: true },
+              },
+              ast: "_==_(\n  [\n    -0^#*expr.Constant_DoubleValue#,\n    1u^#*expr.Constant_Uint64Value#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    0u^#*expr.Constant_Uint64Value#,\n    1^#*expr.Constant_DoubleValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  [\n    -0~double,\n    1u~uint\n  ]~list(dyn),\n  [\n    0u~uint,\n    1~double\n  ]~list(dyn)\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "eq_nested_list_mixed_type_neg_zero",
+                expr: "[[-0.0, 1]] == [[0, 1u]]",
+                value: { boolValue: true },
+              },
+              ast: "_==_(\n  [\n    [\n      -0^#*expr.Constant_DoubleValue#,\n      1^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    [\n      0^#*expr.Constant_Int64Value#,\n      1u^#*expr.Constant_Uint64Value#\n    ]^#*expr.Expr_ListExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  [\n    [\n      -0~double,\n      1~int\n    ]~list(dyn)\n  ]~list(list(dyn)),\n  [\n    [\n      0~int,\n      1u~uint\n    ]~list(dyn)\n  ]~list(list(dyn))\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
                 name: "not_eq_list_order",
                 expr: "[1, 2, 3] == [1, 3, 2]",
                 value: { boolValue: false },
@@ -2086,6 +2313,72 @@ export const tests: SerializedIncrementalTestSuite = {
               ast: '_==_(\n  {\n    "k"^#*expr.Constant_StringValue#:1^#*expr.Constant_DoubleValue#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#,\n  {\n    "k"^#*expr.Constant_StringValue#:1^#*expr.Constant_DoubleValue#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#\n)^#*expr.Expr_CallExpr#',
               checkedAst:
                 '_==_(\n  {\n    "k"~string:1~double\n  }~map(string, double),\n  {\n    "k"~string:1~double\n  }~map(string, double)\n)~bool^equals',
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_eq_map_double_nan",
+                expr: "{'k': 0.0/0.0} == {'k': 0.0/0.0}",
+                value: { boolValue: false },
+              },
+              ast: '_==_(\n  {\n    "k"^#*expr.Constant_StringValue#:_/_(\n      0^#*expr.Constant_DoubleValue#,\n      0^#*expr.Constant_DoubleValue#\n    )^#*expr.Expr_CallExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#,\n  {\n    "k"^#*expr.Constant_StringValue#:_/_(\n      0^#*expr.Constant_DoubleValue#,\n      0^#*expr.Constant_DoubleValue#\n    )^#*expr.Expr_CallExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '_==_(\n  {\n    "k"~string:_/_(\n      0~double,\n      0~double\n    )~double^divide_double\n  }~map(string, double),\n  {\n    "k"~string:_/_(\n      0~double,\n      0~double\n    )~double^divide_double\n  }~map(string, double)\n)~bool^equals',
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_eq_nested_map_list_double_nan",
+                expr: "{'k': [0.0/0.0, {'a': 1.0}]} == {'k': [0.0/0.0, {'a': 1.0}]}",
+                value: { boolValue: false },
+              },
+              ast: '_==_(\n  {\n    "k"^#*expr.Constant_StringValue#:[\n      _/_(\n        0^#*expr.Constant_DoubleValue#,\n        0^#*expr.Constant_DoubleValue#\n      )^#*expr.Expr_CallExpr#,\n      {\n        "a"^#*expr.Constant_StringValue#:1^#*expr.Constant_DoubleValue#^#*expr.Expr_CreateStruct_Entry#\n      }^#*expr.Expr_StructExpr#\n    ]^#*expr.Expr_ListExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#,\n  {\n    "k"^#*expr.Constant_StringValue#:[\n      _/_(\n        0^#*expr.Constant_DoubleValue#,\n        0^#*expr.Constant_DoubleValue#\n      )^#*expr.Expr_CallExpr#,\n      {\n        "a"^#*expr.Constant_StringValue#:1^#*expr.Constant_DoubleValue#^#*expr.Expr_CreateStruct_Entry#\n      }^#*expr.Expr_StructExpr#\n    ]^#*expr.Expr_ListExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '_==_(\n  {\n    "k"~string:[\n      _/_(\n        0~double,\n        0~double\n      )~double^divide_double,\n      {\n        "a"~string:1~double\n      }~map(string, double)\n    ]~list(dyn)\n  }~map(string, list(dyn)),\n  {\n    "k"~string:[\n      _/_(\n        0~double,\n        0~double\n      )~double^divide_double,\n      {\n        "a"~string:1~double\n      }~map(string, double)\n    ]~list(dyn)\n  }~map(string, list(dyn))\n)~bool^equals',
+              type: "bool",
+            },
+            {
+              original: {
+                name: "eq_map_double_neg_zero",
+                expr: "{'k': -0.0} == {'k': 0.0}",
+                value: { boolValue: true },
+              },
+              ast: '_==_(\n  {\n    "k"^#*expr.Constant_StringValue#:-0^#*expr.Constant_DoubleValue#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#,\n  {\n    "k"^#*expr.Constant_StringValue#:0^#*expr.Constant_DoubleValue#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '_==_(\n  {\n    "k"~string:-0~double\n  }~map(string, double),\n  {\n    "k"~string:0~double\n  }~map(string, double)\n)~bool^equals',
+              type: "bool",
+            },
+            {
+              original: {
+                name: "eq_map_mixed_type_neg_zero",
+                expr: "{1: -0.0, 2: 0} == {1: 0, 2: -0.0}",
+                value: { boolValue: true },
+              },
+              ast: "_==_(\n  {\n    1^#*expr.Constant_Int64Value#:-0^#*expr.Constant_DoubleValue#^#*expr.Expr_CreateStruct_Entry#,\n    2^#*expr.Constant_Int64Value#:0^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#,\n  {\n    1^#*expr.Constant_Int64Value#:0^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n    2^#*expr.Constant_Int64Value#:-0^#*expr.Constant_DoubleValue#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  {\n    1~int:-0~double,\n    2~int:0~int\n  }~map(int, dyn),\n  {\n    1~int:0~int,\n    2~int:-0~double\n  }~map(int, dyn)\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "eq_map_mixed_type_neg_zero_uint",
+                expr: "{1: -0.0, 2: 0u} == {1: 0u, 2: -0.0}",
+                value: { boolValue: true },
+              },
+              ast: "_==_(\n  {\n    1^#*expr.Constant_Int64Value#:-0^#*expr.Constant_DoubleValue#^#*expr.Expr_CreateStruct_Entry#,\n    2^#*expr.Constant_Int64Value#:0u^#*expr.Constant_Uint64Value#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#,\n  {\n    1^#*expr.Constant_Int64Value#:0u^#*expr.Constant_Uint64Value#^#*expr.Expr_CreateStruct_Entry#,\n    2^#*expr.Constant_Int64Value#:-0^#*expr.Constant_DoubleValue#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  {\n    1~int:-0~double,\n    2~int:0u~uint\n  }~map(int, dyn),\n  {\n    1~int:0u~uint,\n    2~int:-0~double\n  }~map(int, dyn)\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "eq_nested_map_list_neg_zero",
+                expr: "{'k': [-0.0, {'a': -0.0, 'b': 1}]} == {'k': [0, {'a': 0u, 'b': 1.0}]}",
+                value: { boolValue: true },
+              },
+              ast: '_==_(\n  {\n    "k"^#*expr.Constant_StringValue#:[\n      -0^#*expr.Constant_DoubleValue#,\n      {\n        "a"^#*expr.Constant_StringValue#:-0^#*expr.Constant_DoubleValue#^#*expr.Expr_CreateStruct_Entry#,\n        "b"^#*expr.Constant_StringValue#:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n      }^#*expr.Expr_StructExpr#\n    ]^#*expr.Expr_ListExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#,\n  {\n    "k"^#*expr.Constant_StringValue#:[\n      0^#*expr.Constant_Int64Value#,\n      {\n        "a"^#*expr.Constant_StringValue#:0u^#*expr.Constant_Uint64Value#^#*expr.Expr_CreateStruct_Entry#,\n        "b"^#*expr.Constant_StringValue#:1^#*expr.Constant_DoubleValue#^#*expr.Expr_CreateStruct_Entry#\n      }^#*expr.Expr_StructExpr#\n    ]^#*expr.Expr_ListExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '_==_(\n  {\n    "k"~string:[\n      -0~double,\n      {\n        "a"~string:-0~double,\n        "b"~string:1~int\n      }~map(string, dyn)\n    ]~list(dyn)\n  }~map(string, list(dyn)),\n  {\n    "k"~string:[\n      0~int,\n      {\n        "a"~string:0u~uint,\n        "b"~string:1~double\n      }~map(string, dyn)\n    ]~list(dyn)\n  }~map(string, list(dyn))\n)~bool^equals',
               type: "bool",
             },
             {
@@ -3312,6 +3605,28 @@ export const tests: SerializedIncrementalTestSuite = {
             },
             {
               original: {
+                name: "ne_double_nan_left",
+                expr: "0.0/0.0 != 1.0",
+                value: { boolValue: true },
+              },
+              ast: "_!=_(\n  _/_(\n    0^#*expr.Constant_DoubleValue#,\n    0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#,\n  1^#*expr.Constant_DoubleValue#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_!=_(\n  _/_(\n    0~double,\n    0~double\n  )~double^divide_double,\n  1~double\n)~bool^not_equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "ne_double_nan_right",
+                expr: "1.0 != 0.0/0.0",
+                value: { boolValue: true },
+              },
+              ast: "_!=_(\n  1^#*expr.Constant_DoubleValue#,\n  _/_(\n    0^#*expr.Constant_DoubleValue#,\n    0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_!=_(\n  1~double,\n  _/_(\n    0~double,\n    0~double\n  )~double^divide_double\n)~bool^not_equals",
+              type: "bool",
+            },
+            {
+              original: {
                 name: "not_ne_int_double_nan",
                 expr: "dyn(1) != 0.0/0.0",
                 value: { boolValue: true },
@@ -3323,6 +3638,17 @@ export const tests: SerializedIncrementalTestSuite = {
             },
             {
               original: {
+                name: "ne_double_nan_int",
+                expr: "dyn(0.0/0.0) != 1",
+                value: { boolValue: true },
+              },
+              ast: "_!=_(\n  dyn(\n    _/_(\n      0^#*expr.Constant_DoubleValue#,\n      0^#*expr.Constant_DoubleValue#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  1^#*expr.Constant_Int64Value#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_!=_(\n  dyn(\n    _/_(\n      0~double,\n      0~double\n    )~double^divide_double\n  )~dyn^to_dyn,\n  1~int\n)~bool^not_equals",
+              type: "bool",
+            },
+            {
+              original: {
                 name: "not_ne_uint_double_nan",
                 expr: "dyn(1u) != 0.0/0.0",
                 value: { boolValue: true },
@@ -3330,6 +3656,17 @@ export const tests: SerializedIncrementalTestSuite = {
               ast: "_!=_(\n  dyn(\n    1u^#*expr.Constant_Uint64Value#\n  )^#*expr.Expr_CallExpr#,\n  _/_(\n    0^#*expr.Constant_DoubleValue#,\n    0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
               checkedAst:
                 "_!=_(\n  dyn(\n    1u~uint\n  )~dyn^to_dyn,\n  _/_(\n    0~double,\n    0~double\n  )~double^divide_double\n)~bool^not_equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "ne_double_nan_uint",
+                expr: "dyn(0.0/0.0) != 1u",
+                value: { boolValue: true },
+              },
+              ast: "_!=_(\n  dyn(\n    _/_(\n      0^#*expr.Constant_DoubleValue#,\n      0^#*expr.Constant_DoubleValue#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  1u^#*expr.Constant_Uint64Value#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_!=_(\n  dyn(\n    _/_(\n      0~double,\n      0~double\n    )~double^divide_double\n  )~dyn^to_dyn,\n  1u~uint\n)~bool^not_equals",
               type: "bool",
             },
             {
@@ -3384,6 +3721,70 @@ export const tests: SerializedIncrementalTestSuite = {
               ast: "_!=_(\n  dyn(\n    1u^#*expr.Constant_Uint64Value#\n  )^#*expr.Expr_CallExpr#,\n  1^#*expr.Constant_DoubleValue#\n)^#*expr.Expr_CallExpr#",
               checkedAst:
                 "_!=_(\n  dyn(\n    1u~uint\n  )~dyn^to_dyn,\n  1~double\n)~bool^not_equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_ne_double_neg_zero",
+                expr: "-0.0 != 0.0",
+                value: { boolValue: false },
+              },
+              ast: "_!=_(\n  -0^#*expr.Constant_DoubleValue#,\n  0^#*expr.Constant_DoubleValue#\n)^#*expr.Expr_CallExpr#",
+              checkedAst: "_!=_(\n  -0~double,\n  0~double\n)~bool^not_equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_ne_double_zero_neg_zero",
+                expr: "0.0 != -0.0",
+                value: { boolValue: false },
+              },
+              ast: "_!=_(\n  0^#*expr.Constant_DoubleValue#,\n  -0^#*expr.Constant_DoubleValue#\n)^#*expr.Expr_CallExpr#",
+              checkedAst: "_!=_(\n  0~double,\n  -0~double\n)~bool^not_equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_ne_double_neg_zero_int",
+                expr: "dyn(-0.0) != 0",
+                value: { boolValue: false },
+              },
+              ast: "_!=_(\n  dyn(\n    -0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#,\n  0^#*expr.Constant_Int64Value#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_!=_(\n  dyn(\n    -0~double\n  )~dyn^to_dyn,\n  0~int\n)~bool^not_equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_ne_int_double_neg_zero",
+                expr: "dyn(0) != -0.0",
+                value: { boolValue: false },
+              },
+              ast: "_!=_(\n  dyn(\n    0^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#,\n  -0^#*expr.Constant_DoubleValue#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_!=_(\n  dyn(\n    0~int\n  )~dyn^to_dyn,\n  -0~double\n)~bool^not_equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_ne_double_neg_zero_uint",
+                expr: "dyn(-0.0) != 0u",
+                value: { boolValue: false },
+              },
+              ast: "_!=_(\n  dyn(\n    -0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#,\n  0u^#*expr.Constant_Uint64Value#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_!=_(\n  dyn(\n    -0~double\n  )~dyn^to_dyn,\n  0u~uint\n)~bool^not_equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_ne_uint_double_neg_zero",
+                expr: "dyn(0u) != -0.0",
+                value: { boolValue: false },
+              },
+              ast: "_!=_(\n  dyn(\n    0u^#*expr.Constant_Uint64Value#\n  )^#*expr.Expr_CallExpr#,\n  -0^#*expr.Constant_DoubleValue#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_!=_(\n  dyn(\n    0u~uint\n  )~dyn^to_dyn,\n  -0~double\n)~bool^not_equals",
               type: "bool",
             },
             {
@@ -3553,6 +3954,83 @@ export const tests: SerializedIncrementalTestSuite = {
             },
             {
               original: {
+                name: "ne_list_double_nan",
+                expr: "[0.0/0.0] != [0.0/0.0]",
+                value: { boolValue: true },
+              },
+              ast: "_!=_(\n  [\n    _/_(\n      0^#*expr.Constant_DoubleValue#,\n      0^#*expr.Constant_DoubleValue#\n    )^#*expr.Expr_CallExpr#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    _/_(\n      0^#*expr.Constant_DoubleValue#,\n      0^#*expr.Constant_DoubleValue#\n    )^#*expr.Expr_CallExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_!=_(\n  [\n    _/_(\n      0~double,\n      0~double\n    )~double^divide_double\n  ]~list(double),\n  [\n    _/_(\n      0~double,\n      0~double\n    )~double^divide_double\n  ]~list(double)\n)~bool^not_equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "ne_nested_list_double_nan",
+                expr: "[[0.0/0.0]] != [[0.0/0.0]]",
+                value: { boolValue: true },
+              },
+              ast: "_!=_(\n  [\n    [\n      _/_(\n        0^#*expr.Constant_DoubleValue#,\n        0^#*expr.Constant_DoubleValue#\n      )^#*expr.Expr_CallExpr#\n    ]^#*expr.Expr_ListExpr#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    [\n      _/_(\n        0^#*expr.Constant_DoubleValue#,\n        0^#*expr.Constant_DoubleValue#\n      )^#*expr.Expr_CallExpr#\n    ]^#*expr.Expr_ListExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_!=_(\n  [\n    [\n      _/_(\n        0~double,\n        0~double\n      )~double^divide_double\n    ]~list(double)\n  ]~list(list(double)),\n  [\n    [\n      _/_(\n        0~double,\n        0~double\n      )~double^divide_double\n    ]~list(double)\n  ]~list(list(double))\n)~bool^not_equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "ne_nested_list_map_double_nan",
+                expr: "[{'k': [0.0/0.0]}] != [{'k': [0.0/0.0]}]",
+                value: { boolValue: true },
+              },
+              ast: '_!=_(\n  [\n    {\n      "k"^#*expr.Constant_StringValue#:[\n        _/_(\n          0^#*expr.Constant_DoubleValue#,\n          0^#*expr.Constant_DoubleValue#\n        )^#*expr.Expr_CallExpr#\n      ]^#*expr.Expr_ListExpr#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    {\n      "k"^#*expr.Constant_StringValue#:[\n        _/_(\n          0^#*expr.Constant_DoubleValue#,\n          0^#*expr.Constant_DoubleValue#\n        )^#*expr.Expr_CallExpr#\n      ]^#*expr.Expr_ListExpr#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '_!=_(\n  [\n    {\n      "k"~string:[\n        _/_(\n          0~double,\n          0~double\n        )~double^divide_double\n      ]~list(double)\n    }~map(string, list(double))\n  ]~list(map(string, list(double))),\n  [\n    {\n      "k"~string:[\n        _/_(\n          0~double,\n          0~double\n        )~double^divide_double\n      ]~list(double)\n    }~map(string, list(double))\n  ]~list(map(string, list(double)))\n)~bool^not_equals',
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_ne_list_double_neg_zero",
+                expr: "[-0.0] != [0.0]",
+                value: { boolValue: false },
+              },
+              ast: "_!=_(\n  [\n    -0^#*expr.Constant_DoubleValue#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    0^#*expr.Constant_DoubleValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_!=_(\n  [\n    -0~double\n  ]~list(double),\n  [\n    0~double\n  ]~list(double)\n)~bool^not_equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_ne_list_mixed_type_neg_zero",
+                expr: "[-0.0, 1] != [0, 1.0]",
+                value: { boolValue: false },
+              },
+              ast: "_!=_(\n  [\n    -0^#*expr.Constant_DoubleValue#,\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    0^#*expr.Constant_Int64Value#,\n    1^#*expr.Constant_DoubleValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_!=_(\n  [\n    -0~double,\n    1~int\n  ]~list(dyn),\n  [\n    0~int,\n    1~double\n  ]~list(dyn)\n)~bool^not_equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_ne_list_mixed_type_neg_zero_uint",
+                expr: "[-0.0, 1u] != [0u, 1.0]",
+                value: { boolValue: false },
+              },
+              ast: "_!=_(\n  [\n    -0^#*expr.Constant_DoubleValue#,\n    1u^#*expr.Constant_Uint64Value#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    0u^#*expr.Constant_Uint64Value#,\n    1^#*expr.Constant_DoubleValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_!=_(\n  [\n    -0~double,\n    1u~uint\n  ]~list(dyn),\n  [\n    0u~uint,\n    1~double\n  ]~list(dyn)\n)~bool^not_equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_ne_nested_list_mixed_type_neg_zero",
+                expr: "[[-0.0, 1]] != [[0, 1u]]",
+                value: { boolValue: false },
+              },
+              ast: "_!=_(\n  [\n    [\n      -0^#*expr.Constant_DoubleValue#,\n      1^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    [\n      0^#*expr.Constant_Int64Value#,\n      1u^#*expr.Constant_Uint64Value#\n    ]^#*expr.Expr_ListExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_!=_(\n  [\n    [\n      -0~double,\n      1~int\n    ]~list(dyn)\n  ]~list(list(dyn)),\n  [\n    [\n      0~int,\n      1u~uint\n    ]~list(dyn)\n  ]~list(list(dyn))\n)~bool^not_equals",
+              type: "bool",
+            },
+            {
+              original: {
                 name: "ne_map_by_value",
                 expr: "{'k':'v'} != {'k':'v1'}",
                 value: { boolValue: true },
@@ -3582,6 +4060,72 @@ export const tests: SerializedIncrementalTestSuite = {
               ast: "_!=_(\n  {\n    1^#*expr.Constant_Int64Value#:1^#*expr.Constant_DoubleValue#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#,\n  {\n    1^#*expr.Constant_Int64Value#:1^#*expr.Constant_DoubleValue#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#\n)^#*expr.Expr_CallExpr#",
               checkedAst:
                 "_!=_(\n  {\n    1~int:1~double\n  }~map(int, double),\n  {\n    1~int:1~double\n  }~map(int, double)\n)~bool^not_equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "ne_map_double_nan",
+                expr: "{'k': 0.0/0.0} != {'k': 0.0/0.0}",
+                value: { boolValue: true },
+              },
+              ast: '_!=_(\n  {\n    "k"^#*expr.Constant_StringValue#:_/_(\n      0^#*expr.Constant_DoubleValue#,\n      0^#*expr.Constant_DoubleValue#\n    )^#*expr.Expr_CallExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#,\n  {\n    "k"^#*expr.Constant_StringValue#:_/_(\n      0^#*expr.Constant_DoubleValue#,\n      0^#*expr.Constant_DoubleValue#\n    )^#*expr.Expr_CallExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '_!=_(\n  {\n    "k"~string:_/_(\n      0~double,\n      0~double\n    )~double^divide_double\n  }~map(string, double),\n  {\n    "k"~string:_/_(\n      0~double,\n      0~double\n    )~double^divide_double\n  }~map(string, double)\n)~bool^not_equals',
+              type: "bool",
+            },
+            {
+              original: {
+                name: "ne_nested_map_list_double_nan",
+                expr: "{'k': [0.0/0.0, {'a': 1.0}]} != {'k': [0.0/0.0, {'a': 1.0}]}",
+                value: { boolValue: true },
+              },
+              ast: '_!=_(\n  {\n    "k"^#*expr.Constant_StringValue#:[\n      _/_(\n        0^#*expr.Constant_DoubleValue#,\n        0^#*expr.Constant_DoubleValue#\n      )^#*expr.Expr_CallExpr#,\n      {\n        "a"^#*expr.Constant_StringValue#:1^#*expr.Constant_DoubleValue#^#*expr.Expr_CreateStruct_Entry#\n      }^#*expr.Expr_StructExpr#\n    ]^#*expr.Expr_ListExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#,\n  {\n    "k"^#*expr.Constant_StringValue#:[\n      _/_(\n        0^#*expr.Constant_DoubleValue#,\n        0^#*expr.Constant_DoubleValue#\n      )^#*expr.Expr_CallExpr#,\n      {\n        "a"^#*expr.Constant_StringValue#:1^#*expr.Constant_DoubleValue#^#*expr.Expr_CreateStruct_Entry#\n      }^#*expr.Expr_StructExpr#\n    ]^#*expr.Expr_ListExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '_!=_(\n  {\n    "k"~string:[\n      _/_(\n        0~double,\n        0~double\n      )~double^divide_double,\n      {\n        "a"~string:1~double\n      }~map(string, double)\n    ]~list(dyn)\n  }~map(string, list(dyn)),\n  {\n    "k"~string:[\n      _/_(\n        0~double,\n        0~double\n      )~double^divide_double,\n      {\n        "a"~string:1~double\n      }~map(string, double)\n    ]~list(dyn)\n  }~map(string, list(dyn))\n)~bool^not_equals',
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_ne_map_double_neg_zero",
+                expr: "{'k': -0.0} != {'k': 0.0}",
+                value: { boolValue: false },
+              },
+              ast: '_!=_(\n  {\n    "k"^#*expr.Constant_StringValue#:-0^#*expr.Constant_DoubleValue#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#,\n  {\n    "k"^#*expr.Constant_StringValue#:0^#*expr.Constant_DoubleValue#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '_!=_(\n  {\n    "k"~string:-0~double\n  }~map(string, double),\n  {\n    "k"~string:0~double\n  }~map(string, double)\n)~bool^not_equals',
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_ne_map_mixed_type_neg_zero",
+                expr: "{1: -0.0, 2: 0} != {1: 0, 2: -0.0}",
+                value: { boolValue: false },
+              },
+              ast: "_!=_(\n  {\n    1^#*expr.Constant_Int64Value#:-0^#*expr.Constant_DoubleValue#^#*expr.Expr_CreateStruct_Entry#,\n    2^#*expr.Constant_Int64Value#:0^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#,\n  {\n    1^#*expr.Constant_Int64Value#:0^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n    2^#*expr.Constant_Int64Value#:-0^#*expr.Constant_DoubleValue#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_!=_(\n  {\n    1~int:-0~double,\n    2~int:0~int\n  }~map(int, dyn),\n  {\n    1~int:0~int,\n    2~int:-0~double\n  }~map(int, dyn)\n)~bool^not_equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_ne_map_mixed_type_neg_zero_uint",
+                expr: "{1: -0.0, 2: 0u} != {1: 0u, 2: -0.0}",
+                value: { boolValue: false },
+              },
+              ast: "_!=_(\n  {\n    1^#*expr.Constant_Int64Value#:-0^#*expr.Constant_DoubleValue#^#*expr.Expr_CreateStruct_Entry#,\n    2^#*expr.Constant_Int64Value#:0u^#*expr.Constant_Uint64Value#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#,\n  {\n    1^#*expr.Constant_Int64Value#:0u^#*expr.Constant_Uint64Value#^#*expr.Expr_CreateStruct_Entry#,\n    2^#*expr.Constant_Int64Value#:-0^#*expr.Constant_DoubleValue#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_!=_(\n  {\n    1~int:-0~double,\n    2~int:0u~uint\n  }~map(int, dyn),\n  {\n    1~int:0u~uint,\n    2~int:-0~double\n  }~map(int, dyn)\n)~bool^not_equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_ne_nested_map_list_neg_zero",
+                expr: "{'k': [-0.0, {'a': -0.0, 'b': 1}]} != {'k': [0, {'a': 0u, 'b': 1.0}]}",
+                value: { boolValue: false },
+              },
+              ast: '_!=_(\n  {\n    "k"^#*expr.Constant_StringValue#:[\n      -0^#*expr.Constant_DoubleValue#,\n      {\n        "a"^#*expr.Constant_StringValue#:-0^#*expr.Constant_DoubleValue#^#*expr.Expr_CreateStruct_Entry#,\n        "b"^#*expr.Constant_StringValue#:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n      }^#*expr.Expr_StructExpr#\n    ]^#*expr.Expr_ListExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#,\n  {\n    "k"^#*expr.Constant_StringValue#:[\n      0^#*expr.Constant_Int64Value#,\n      {\n        "a"^#*expr.Constant_StringValue#:0u^#*expr.Constant_Uint64Value#^#*expr.Expr_CreateStruct_Entry#,\n        "b"^#*expr.Constant_StringValue#:1^#*expr.Constant_DoubleValue#^#*expr.Expr_CreateStruct_Entry#\n      }^#*expr.Expr_StructExpr#\n    ]^#*expr.Expr_ListExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '_!=_(\n  {\n    "k"~string:[\n      -0~double,\n      {\n        "a"~string:-0~double,\n        "b"~string:1~int\n      }~map(string, dyn)\n    ]~list(dyn)\n  }~map(string, list(dyn)),\n  {\n    "k"~string:[\n      0~int,\n      {\n        "a"~string:0u~uint,\n        "b"~string:1~double\n      }~map(string, dyn)\n    ]~list(dyn)\n  }~map(string, list(dyn))\n)~bool^not_equals',
               type: "bool",
             },
             {
@@ -3805,6 +4349,138 @@ export const tests: SerializedIncrementalTestSuite = {
               ast: "_\u003c_(\n  -0^#*expr.Constant_DoubleValue#,\n  0^#*expr.Constant_DoubleValue#\n)^#*expr.Expr_CallExpr#",
               checkedAst:
                 "_\u003c_(\n  -0~double,\n  0~double\n)~bool^less_double",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_lt_double_zero_neg_zero",
+                expr: "0.0 \u003c -0.0",
+                value: { boolValue: false },
+              },
+              ast: "_\u003c_(\n  0^#*expr.Constant_DoubleValue#,\n  -0^#*expr.Constant_DoubleValue#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003c_(\n  0~double,\n  -0~double\n)~bool^less_double",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_lt_dyn_double_neg_zero_int",
+                expr: "dyn(-0.0) \u003c 0",
+                value: { boolValue: false },
+              },
+              ast: "_\u003c_(\n  dyn(\n    -0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#,\n  0^#*expr.Constant_Int64Value#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003c_(\n  dyn(\n    -0~double\n  )~dyn^to_dyn,\n  0~int\n)~bool^less_int64",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_lt_dyn_int_double_neg_zero",
+                expr: "dyn(0) \u003c -0.0",
+                value: { boolValue: false },
+              },
+              ast: "_\u003c_(\n  dyn(\n    0^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#,\n  -0^#*expr.Constant_DoubleValue#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003c_(\n  dyn(\n    0~int\n  )~dyn^to_dyn,\n  -0~double\n)~bool^less_double",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_lt_dyn_double_neg_zero_uint",
+                expr: "dyn(-0.0) \u003c 0u",
+                value: { boolValue: false },
+              },
+              ast: "_\u003c_(\n  dyn(\n    -0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#,\n  0u^#*expr.Constant_Uint64Value#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003c_(\n  dyn(\n    -0~double\n  )~dyn^to_dyn,\n  0u~uint\n)~bool^less_uint64",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_lt_dyn_uint_double_neg_zero",
+                expr: "dyn(0u) \u003c -0.0",
+                value: { boolValue: false },
+              },
+              ast: "_\u003c_(\n  dyn(\n    0u^#*expr.Constant_Uint64Value#\n  )^#*expr.Expr_CallExpr#,\n  -0^#*expr.Constant_DoubleValue#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003c_(\n  dyn(\n    0u~uint\n  )~dyn^to_dyn,\n  -0~double\n)~bool^less_double",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_lt_double_nan",
+                expr: "0.0/0.0 \u003c 0.0/0.0",
+                value: { boolValue: false },
+              },
+              ast: "_\u003c_(\n  _/_(\n    0^#*expr.Constant_DoubleValue#,\n    0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#,\n  _/_(\n    0^#*expr.Constant_DoubleValue#,\n    0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003c_(\n  _/_(\n    0~double,\n    0~double\n  )~double^divide_double,\n  _/_(\n    0~double,\n    0~double\n  )~double^divide_double\n)~bool^less_double",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_lt_double_nan_left",
+                expr: "0.0/0.0 \u003c 1.0",
+                value: { boolValue: false },
+              },
+              ast: "_\u003c_(\n  _/_(\n    0^#*expr.Constant_DoubleValue#,\n    0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#,\n  1^#*expr.Constant_DoubleValue#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003c_(\n  _/_(\n    0~double,\n    0~double\n  )~double^divide_double,\n  1~double\n)~bool^less_double",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_lt_double_nan_right",
+                expr: "1.0 \u003c 0.0/0.0",
+                value: { boolValue: false },
+              },
+              ast: "_\u003c_(\n  1^#*expr.Constant_DoubleValue#,\n  _/_(\n    0^#*expr.Constant_DoubleValue#,\n    0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003c_(\n  1~double,\n  _/_(\n    0~double,\n    0~double\n  )~double^divide_double\n)~bool^less_double",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_lt_dyn_double_nan_int",
+                expr: "dyn(0.0/0.0) \u003c 1",
+                value: { boolValue: false },
+              },
+              ast: "_\u003c_(\n  dyn(\n    _/_(\n      0^#*expr.Constant_DoubleValue#,\n      0^#*expr.Constant_DoubleValue#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  1^#*expr.Constant_Int64Value#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003c_(\n  dyn(\n    _/_(\n      0~double,\n      0~double\n    )~double^divide_double\n  )~dyn^to_dyn,\n  1~int\n)~bool^less_int64",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_lt_dyn_int_double_nan",
+                expr: "dyn(1) \u003c 0.0/0.0",
+                value: { boolValue: false },
+              },
+              ast: "_\u003c_(\n  dyn(\n    1^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#,\n  _/_(\n    0^#*expr.Constant_DoubleValue#,\n    0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003c_(\n  dyn(\n    1~int\n  )~dyn^to_dyn,\n  _/_(\n    0~double,\n    0~double\n  )~double^divide_double\n)~bool^less_double",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_lt_dyn_double_nan_uint",
+                expr: "dyn(0.0/0.0) \u003c 1u",
+                value: { boolValue: false },
+              },
+              ast: "_\u003c_(\n  dyn(\n    _/_(\n      0^#*expr.Constant_DoubleValue#,\n      0^#*expr.Constant_DoubleValue#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  1u^#*expr.Constant_Uint64Value#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003c_(\n  dyn(\n    _/_(\n      0~double,\n      0~double\n    )~double^divide_double\n  )~dyn^to_dyn,\n  1u~uint\n)~bool^less_uint64",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_lt_dyn_uint_double_nan",
+                expr: "dyn(1u) \u003c 0.0/0.0",
+                value: { boolValue: false },
+              },
+              ast: "_\u003c_(\n  dyn(\n    1u^#*expr.Constant_Uint64Value#\n  )^#*expr.Expr_CallExpr#,\n  _/_(\n    0^#*expr.Constant_DoubleValue#,\n    0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003c_(\n  dyn(\n    1u~uint\n  )~dyn^to_dyn,\n  _/_(\n    0~double,\n    0~double\n  )~double^divide_double\n)~bool^less_double",
               type: "bool",
             },
             {
@@ -4369,6 +5045,149 @@ export const tests: SerializedIncrementalTestSuite = {
             },
             {
               original: {
+                name: "not_gt_double_neg_zero",
+                expr: "-0.0 \u003e 0.0",
+                value: { boolValue: false },
+              },
+              ast: "_\u003e_(\n  -0^#*expr.Constant_DoubleValue#,\n  0^#*expr.Constant_DoubleValue#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003e_(\n  -0~double,\n  0~double\n)~bool^greater_double",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_gt_double_zero_neg_zero",
+                expr: "0.0 \u003e -0.0",
+                value: { boolValue: false },
+              },
+              ast: "_\u003e_(\n  0^#*expr.Constant_DoubleValue#,\n  -0^#*expr.Constant_DoubleValue#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003e_(\n  0~double,\n  -0~double\n)~bool^greater_double",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_gt_dyn_double_neg_zero_int",
+                expr: "dyn(-0.0) \u003e 0",
+                value: { boolValue: false },
+              },
+              ast: "_\u003e_(\n  dyn(\n    -0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#,\n  0^#*expr.Constant_Int64Value#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003e_(\n  dyn(\n    -0~double\n  )~dyn^to_dyn,\n  0~int\n)~bool^greater_int64",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_gt_dyn_int_double_neg_zero",
+                expr: "dyn(0) \u003e -0.0",
+                value: { boolValue: false },
+              },
+              ast: "_\u003e_(\n  dyn(\n    0^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#,\n  -0^#*expr.Constant_DoubleValue#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003e_(\n  dyn(\n    0~int\n  )~dyn^to_dyn,\n  -0~double\n)~bool^greater_double",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_gt_dyn_double_neg_zero_uint",
+                expr: "dyn(-0.0) \u003e 0u",
+                value: { boolValue: false },
+              },
+              ast: "_\u003e_(\n  dyn(\n    -0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#,\n  0u^#*expr.Constant_Uint64Value#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003e_(\n  dyn(\n    -0~double\n  )~dyn^to_dyn,\n  0u~uint\n)~bool^greater_uint64",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_gt_dyn_uint_double_neg_zero",
+                expr: "dyn(0u) \u003e -0.0",
+                value: { boolValue: false },
+              },
+              ast: "_\u003e_(\n  dyn(\n    0u^#*expr.Constant_Uint64Value#\n  )^#*expr.Expr_CallExpr#,\n  -0^#*expr.Constant_DoubleValue#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003e_(\n  dyn(\n    0u~uint\n  )~dyn^to_dyn,\n  -0~double\n)~bool^greater_double",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_gt_double_nan",
+                expr: "0.0/0.0 \u003e 0.0/0.0",
+                value: { boolValue: false },
+              },
+              ast: "_\u003e_(\n  _/_(\n    0^#*expr.Constant_DoubleValue#,\n    0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#,\n  _/_(\n    0^#*expr.Constant_DoubleValue#,\n    0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003e_(\n  _/_(\n    0~double,\n    0~double\n  )~double^divide_double,\n  _/_(\n    0~double,\n    0~double\n  )~double^divide_double\n)~bool^greater_double",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_gt_double_nan_left",
+                expr: "0.0/0.0 \u003e 1.0",
+                value: { boolValue: false },
+              },
+              ast: "_\u003e_(\n  _/_(\n    0^#*expr.Constant_DoubleValue#,\n    0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#,\n  1^#*expr.Constant_DoubleValue#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003e_(\n  _/_(\n    0~double,\n    0~double\n  )~double^divide_double,\n  1~double\n)~bool^greater_double",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_gt_double_nan_right",
+                expr: "1.0 \u003e 0.0/0.0",
+                value: { boolValue: false },
+              },
+              ast: "_\u003e_(\n  1^#*expr.Constant_DoubleValue#,\n  _/_(\n    0^#*expr.Constant_DoubleValue#,\n    0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003e_(\n  1~double,\n  _/_(\n    0~double,\n    0~double\n  )~double^divide_double\n)~bool^greater_double",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_gt_dyn_double_nan_int",
+                expr: "dyn(0.0/0.0) \u003e 1",
+                value: { boolValue: false },
+              },
+              ast: "_\u003e_(\n  dyn(\n    _/_(\n      0^#*expr.Constant_DoubleValue#,\n      0^#*expr.Constant_DoubleValue#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  1^#*expr.Constant_Int64Value#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003e_(\n  dyn(\n    _/_(\n      0~double,\n      0~double\n    )~double^divide_double\n  )~dyn^to_dyn,\n  1~int\n)~bool^greater_int64",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_gt_dyn_int_double_nan",
+                expr: "dyn(1) \u003e 0.0/0.0",
+                value: { boolValue: false },
+              },
+              ast: "_\u003e_(\n  dyn(\n    1^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#,\n  _/_(\n    0^#*expr.Constant_DoubleValue#,\n    0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003e_(\n  dyn(\n    1~int\n  )~dyn^to_dyn,\n  _/_(\n    0~double,\n    0~double\n  )~double^divide_double\n)~bool^greater_double",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_gt_dyn_double_nan_uint",
+                expr: "dyn(0.0/0.0) \u003e 1u",
+                value: { boolValue: false },
+              },
+              ast: "_\u003e_(\n  dyn(\n    _/_(\n      0^#*expr.Constant_DoubleValue#,\n      0^#*expr.Constant_DoubleValue#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  1u^#*expr.Constant_Uint64Value#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003e_(\n  dyn(\n    _/_(\n      0~double,\n      0~double\n    )~double^divide_double\n  )~dyn^to_dyn,\n  1u~uint\n)~bool^greater_uint64",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_gt_dyn_uint_double_nan",
+                expr: "dyn(1u) \u003e 0.0/0.0",
+                value: { boolValue: false },
+              },
+              ast: "_\u003e_(\n  dyn(\n    1u^#*expr.Constant_Uint64Value#\n  )^#*expr.Expr_CallExpr#,\n  _/_(\n    0^#*expr.Constant_DoubleValue#,\n    0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003e_(\n  dyn(\n    1u~uint\n  )~dyn^to_dyn,\n  _/_(\n    0~double,\n    0~double\n  )~double^divide_double\n)~bool^greater_double",
+              type: "bool",
+            },
+            {
+              original: {
                 name: "gt_string_case",
                 expr: "'abc' \u003e 'aBc'",
                 value: { boolValue: true },
@@ -4890,6 +5709,149 @@ export const tests: SerializedIncrementalTestSuite = {
               ast: "_\u003c=_(\n  1^#*expr.Constant_DoubleValue#,\n  0.99^#*expr.Constant_DoubleValue#\n)^#*expr.Expr_CallExpr#",
               checkedAst:
                 "_\u003c=_(\n  1~double,\n  0.99~double\n)~bool^less_equals_double",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "lte_double_neg_zero",
+                expr: "-0.0 \u003c= 0.0",
+                value: { boolValue: true },
+              },
+              ast: "_\u003c=_(\n  -0^#*expr.Constant_DoubleValue#,\n  0^#*expr.Constant_DoubleValue#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003c=_(\n  -0~double,\n  0~double\n)~bool^less_equals_double",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "lte_double_zero_neg_zero",
+                expr: "0.0 \u003c= -0.0",
+                value: { boolValue: true },
+              },
+              ast: "_\u003c=_(\n  0^#*expr.Constant_DoubleValue#,\n  -0^#*expr.Constant_DoubleValue#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003c=_(\n  0~double,\n  -0~double\n)~bool^less_equals_double",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "lte_dyn_double_neg_zero_int",
+                expr: "dyn(-0.0) \u003c= 0",
+                value: { boolValue: true },
+              },
+              ast: "_\u003c=_(\n  dyn(\n    -0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#,\n  0^#*expr.Constant_Int64Value#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003c=_(\n  dyn(\n    -0~double\n  )~dyn^to_dyn,\n  0~int\n)~bool^less_equals_int64",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "lte_dyn_int_double_neg_zero",
+                expr: "dyn(0) \u003c= -0.0",
+                value: { boolValue: true },
+              },
+              ast: "_\u003c=_(\n  dyn(\n    0^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#,\n  -0^#*expr.Constant_DoubleValue#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003c=_(\n  dyn(\n    0~int\n  )~dyn^to_dyn,\n  -0~double\n)~bool^less_equals_double",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "lte_dyn_double_neg_zero_uint",
+                expr: "dyn(-0.0) \u003c= 0u",
+                value: { boolValue: true },
+              },
+              ast: "_\u003c=_(\n  dyn(\n    -0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#,\n  0u^#*expr.Constant_Uint64Value#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003c=_(\n  dyn(\n    -0~double\n  )~dyn^to_dyn,\n  0u~uint\n)~bool^less_equals_uint64",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "lte_dyn_uint_double_neg_zero",
+                expr: "dyn(0u) \u003c= -0.0",
+                value: { boolValue: true },
+              },
+              ast: "_\u003c=_(\n  dyn(\n    0u^#*expr.Constant_Uint64Value#\n  )^#*expr.Expr_CallExpr#,\n  -0^#*expr.Constant_DoubleValue#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003c=_(\n  dyn(\n    0u~uint\n  )~dyn^to_dyn,\n  -0~double\n)~bool^less_equals_double",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_lte_double_nan",
+                expr: "0.0/0.0 \u003c= 0.0/0.0",
+                value: { boolValue: false },
+              },
+              ast: "_\u003c=_(\n  _/_(\n    0^#*expr.Constant_DoubleValue#,\n    0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#,\n  _/_(\n    0^#*expr.Constant_DoubleValue#,\n    0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003c=_(\n  _/_(\n    0~double,\n    0~double\n  )~double^divide_double,\n  _/_(\n    0~double,\n    0~double\n  )~double^divide_double\n)~bool^less_equals_double",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_lte_double_nan_left",
+                expr: "0.0/0.0 \u003c= 1.0",
+                value: { boolValue: false },
+              },
+              ast: "_\u003c=_(\n  _/_(\n    0^#*expr.Constant_DoubleValue#,\n    0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#,\n  1^#*expr.Constant_DoubleValue#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003c=_(\n  _/_(\n    0~double,\n    0~double\n  )~double^divide_double,\n  1~double\n)~bool^less_equals_double",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_lte_double_nan_right",
+                expr: "1.0 \u003c= 0.0/0.0",
+                value: { boolValue: false },
+              },
+              ast: "_\u003c=_(\n  1^#*expr.Constant_DoubleValue#,\n  _/_(\n    0^#*expr.Constant_DoubleValue#,\n    0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003c=_(\n  1~double,\n  _/_(\n    0~double,\n    0~double\n  )~double^divide_double\n)~bool^less_equals_double",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_lte_dyn_double_nan_int",
+                expr: "dyn(0.0/0.0) \u003c= 1",
+                value: { boolValue: false },
+              },
+              ast: "_\u003c=_(\n  dyn(\n    _/_(\n      0^#*expr.Constant_DoubleValue#,\n      0^#*expr.Constant_DoubleValue#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  1^#*expr.Constant_Int64Value#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003c=_(\n  dyn(\n    _/_(\n      0~double,\n      0~double\n    )~double^divide_double\n  )~dyn^to_dyn,\n  1~int\n)~bool^less_equals_int64",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_lte_dyn_int_double_nan",
+                expr: "dyn(1) \u003c= 0.0/0.0",
+                value: { boolValue: false },
+              },
+              ast: "_\u003c=_(\n  dyn(\n    1^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#,\n  _/_(\n    0^#*expr.Constant_DoubleValue#,\n    0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003c=_(\n  dyn(\n    1~int\n  )~dyn^to_dyn,\n  _/_(\n    0~double,\n    0~double\n  )~double^divide_double\n)~bool^less_equals_double",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_lte_dyn_double_nan_uint",
+                expr: "dyn(0.0/0.0) \u003c= 1u",
+                value: { boolValue: false },
+              },
+              ast: "_\u003c=_(\n  dyn(\n    _/_(\n      0^#*expr.Constant_DoubleValue#,\n      0^#*expr.Constant_DoubleValue#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  1u^#*expr.Constant_Uint64Value#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003c=_(\n  dyn(\n    _/_(\n      0~double,\n      0~double\n    )~double^divide_double\n  )~dyn^to_dyn,\n  1u~uint\n)~bool^less_equals_uint64",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_lte_dyn_uint_double_nan",
+                expr: "dyn(1u) \u003c= 0.0/0.0",
+                value: { boolValue: false },
+              },
+              ast: "_\u003c=_(\n  dyn(\n    1u^#*expr.Constant_Uint64Value#\n  )^#*expr.Expr_CallExpr#,\n  _/_(\n    0^#*expr.Constant_DoubleValue#,\n    0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003c=_(\n  dyn(\n    1u~uint\n  )~dyn^to_dyn,\n  _/_(\n    0~double,\n    0~double\n  )~double^divide_double\n)~bool^less_equals_double",
               type: "bool",
             },
             {
@@ -5441,6 +6403,149 @@ export const tests: SerializedIncrementalTestSuite = {
             },
             {
               original: {
+                name: "gte_double_neg_zero",
+                expr: "-0.0 \u003e= 0.0",
+                value: { boolValue: true },
+              },
+              ast: "_\u003e=_(\n  -0^#*expr.Constant_DoubleValue#,\n  0^#*expr.Constant_DoubleValue#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003e=_(\n  -0~double,\n  0~double\n)~bool^greater_equals_double",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "gte_double_zero_neg_zero",
+                expr: "0.0 \u003e= -0.0",
+                value: { boolValue: true },
+              },
+              ast: "_\u003e=_(\n  0^#*expr.Constant_DoubleValue#,\n  -0^#*expr.Constant_DoubleValue#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003e=_(\n  0~double,\n  -0~double\n)~bool^greater_equals_double",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "gte_dyn_double_neg_zero_int",
+                expr: "dyn(-0.0) \u003e= 0",
+                value: { boolValue: true },
+              },
+              ast: "_\u003e=_(\n  dyn(\n    -0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#,\n  0^#*expr.Constant_Int64Value#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003e=_(\n  dyn(\n    -0~double\n  )~dyn^to_dyn,\n  0~int\n)~bool^greater_equals_int64",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "gte_dyn_int_double_neg_zero",
+                expr: "dyn(0) \u003e= -0.0",
+                value: { boolValue: true },
+              },
+              ast: "_\u003e=_(\n  dyn(\n    0^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#,\n  -0^#*expr.Constant_DoubleValue#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003e=_(\n  dyn(\n    0~int\n  )~dyn^to_dyn,\n  -0~double\n)~bool^greater_equals_double",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "gte_dyn_double_neg_zero_uint",
+                expr: "dyn(-0.0) \u003e= 0u",
+                value: { boolValue: true },
+              },
+              ast: "_\u003e=_(\n  dyn(\n    -0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#,\n  0u^#*expr.Constant_Uint64Value#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003e=_(\n  dyn(\n    -0~double\n  )~dyn^to_dyn,\n  0u~uint\n)~bool^greater_equals_uint64",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "gte_dyn_uint_double_neg_zero",
+                expr: "dyn(0u) \u003e= -0.0",
+                value: { boolValue: true },
+              },
+              ast: "_\u003e=_(\n  dyn(\n    0u^#*expr.Constant_Uint64Value#\n  )^#*expr.Expr_CallExpr#,\n  -0^#*expr.Constant_DoubleValue#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003e=_(\n  dyn(\n    0u~uint\n  )~dyn^to_dyn,\n  -0~double\n)~bool^greater_equals_double",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_gte_double_nan",
+                expr: "0.0/0.0 \u003e= 0.0/0.0",
+                value: { boolValue: false },
+              },
+              ast: "_\u003e=_(\n  _/_(\n    0^#*expr.Constant_DoubleValue#,\n    0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#,\n  _/_(\n    0^#*expr.Constant_DoubleValue#,\n    0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003e=_(\n  _/_(\n    0~double,\n    0~double\n  )~double^divide_double,\n  _/_(\n    0~double,\n    0~double\n  )~double^divide_double\n)~bool^greater_equals_double",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_gte_double_nan_left",
+                expr: "0.0/0.0 \u003e= 1.0",
+                value: { boolValue: false },
+              },
+              ast: "_\u003e=_(\n  _/_(\n    0^#*expr.Constant_DoubleValue#,\n    0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#,\n  1^#*expr.Constant_DoubleValue#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003e=_(\n  _/_(\n    0~double,\n    0~double\n  )~double^divide_double,\n  1~double\n)~bool^greater_equals_double",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_gte_double_nan_right",
+                expr: "1.0 \u003e= 0.0/0.0",
+                value: { boolValue: false },
+              },
+              ast: "_\u003e=_(\n  1^#*expr.Constant_DoubleValue#,\n  _/_(\n    0^#*expr.Constant_DoubleValue#,\n    0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003e=_(\n  1~double,\n  _/_(\n    0~double,\n    0~double\n  )~double^divide_double\n)~bool^greater_equals_double",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_gte_dyn_double_nan_int",
+                expr: "dyn(0.0/0.0) \u003e= 1",
+                value: { boolValue: false },
+              },
+              ast: "_\u003e=_(\n  dyn(\n    _/_(\n      0^#*expr.Constant_DoubleValue#,\n      0^#*expr.Constant_DoubleValue#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  1^#*expr.Constant_Int64Value#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003e=_(\n  dyn(\n    _/_(\n      0~double,\n      0~double\n    )~double^divide_double\n  )~dyn^to_dyn,\n  1~int\n)~bool^greater_equals_int64",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_gte_dyn_int_double_nan",
+                expr: "dyn(1) \u003e= 0.0/0.0",
+                value: { boolValue: false },
+              },
+              ast: "_\u003e=_(\n  dyn(\n    1^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#,\n  _/_(\n    0^#*expr.Constant_DoubleValue#,\n    0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003e=_(\n  dyn(\n    1~int\n  )~dyn^to_dyn,\n  _/_(\n    0~double,\n    0~double\n  )~double^divide_double\n)~bool^greater_equals_double",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_gte_dyn_double_nan_uint",
+                expr: "dyn(0.0/0.0) \u003e= 1u",
+                value: { boolValue: false },
+              },
+              ast: "_\u003e=_(\n  dyn(\n    _/_(\n      0^#*expr.Constant_DoubleValue#,\n      0^#*expr.Constant_DoubleValue#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  1u^#*expr.Constant_Uint64Value#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003e=_(\n  dyn(\n    _/_(\n      0~double,\n      0~double\n    )~double^divide_double\n  )~dyn^to_dyn,\n  1u~uint\n)~bool^greater_equals_uint64",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "not_gte_dyn_uint_double_nan",
+                expr: "dyn(1u) \u003e= 0.0/0.0",
+                value: { boolValue: false },
+              },
+              ast: "_\u003e=_(\n  dyn(\n    1u^#*expr.Constant_Uint64Value#\n  )^#*expr.Expr_CallExpr#,\n  _/_(\n    0^#*expr.Constant_DoubleValue#,\n    0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_\u003e=_(\n  dyn(\n    1u~uint\n  )~dyn^to_dyn,\n  _/_(\n    0~double,\n    0~double\n  )~double^divide_double\n)~bool^greater_equals_double",
+              type: "bool",
+            },
+            {
+              original: {
                 name: "gte_string_empty",
                 expr: "'' \u003e= ''",
                 value: { boolValue: true },
@@ -5979,6 +7084,116 @@ export const tests: SerializedIncrementalTestSuite = {
                 '@in(\n  "elem"~string,\n  [\n    1u~uint,\n    "str"~string,\n    2~int,\n    b"bytes"~bytes\n  ]~list(dyn)\n)~bool^in_list',
               type: "bool",
             },
+            {
+              original: {
+                name: "nan_not_in_list",
+                expr: "0.0/0.0 in [0.0/0.0]",
+                value: { boolValue: false },
+              },
+              ast: "@in(\n  _/_(\n    0^#*expr.Constant_DoubleValue#,\n    0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#,\n  [\n    _/_(\n      0^#*expr.Constant_DoubleValue#,\n      0^#*expr.Constant_DoubleValue#\n    )^#*expr.Expr_CallExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "@in(\n  _/_(\n    0~double,\n    0~double\n  )~double^divide_double,\n  [\n    _/_(\n      0~double,\n      0~double\n    )~double^divide_double\n  ]~list(double)\n)~bool^in_list",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "nested_list_nan_not_in_list",
+                expr: "[0.0/0.0] in [[0.0/0.0]]",
+                value: { boolValue: false },
+              },
+              ast: "@in(\n  [\n    _/_(\n      0^#*expr.Constant_DoubleValue#,\n      0^#*expr.Constant_DoubleValue#\n    )^#*expr.Expr_CallExpr#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    [\n      _/_(\n        0^#*expr.Constant_DoubleValue#,\n        0^#*expr.Constant_DoubleValue#\n      )^#*expr.Expr_CallExpr#\n    ]^#*expr.Expr_ListExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "@in(\n  [\n    _/_(\n      0~double,\n      0~double\n    )~double^divide_double\n  ]~list(double),\n  [\n    [\n      _/_(\n        0~double,\n        0~double\n      )~double^divide_double\n    ]~list(double)\n  ]~list(list(double))\n)~bool^in_list",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "nested_map_nan_not_in_list",
+                expr: "{'a': 0.0/0.0} in [{'a': 0.0/0.0}]",
+                value: { boolValue: false },
+              },
+              ast: '@in(\n  {\n    "a"^#*expr.Constant_StringValue#:_/_(\n      0^#*expr.Constant_DoubleValue#,\n      0^#*expr.Constant_DoubleValue#\n    )^#*expr.Expr_CallExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#,\n  [\n    {\n      "a"^#*expr.Constant_StringValue#:_/_(\n        0^#*expr.Constant_DoubleValue#,\n        0^#*expr.Constant_DoubleValue#\n      )^#*expr.Expr_CallExpr#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '@in(\n  {\n    "a"~string:_/_(\n      0~double,\n      0~double\n    )~double^divide_double\n  }~map(string, double),\n  [\n    {\n      "a"~string:_/_(\n        0~double,\n        0~double\n      )~double^divide_double\n    }~map(string, double)\n  ]~list(map(string, double))\n)~bool^in_list',
+              type: "bool",
+            },
+            {
+              original: {
+                name: "neg_zero_in_list_double",
+                expr: "-0.0 in [0.0]",
+                value: { boolValue: true },
+              },
+              ast: "@in(\n  -0^#*expr.Constant_DoubleValue#,\n  [\n    0^#*expr.Constant_DoubleValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "@in(\n  -0~double,\n  [\n    0~double\n  ]~list(double)\n)~bool^in_list",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "neg_zero_in_list_int",
+                expr: "-0.0 in [0, 1.0]",
+                value: { boolValue: true },
+              },
+              ast: "@in(\n  -0^#*expr.Constant_DoubleValue#,\n  [\n    0^#*expr.Constant_Int64Value#,\n    1^#*expr.Constant_DoubleValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "@in(\n  -0~double,\n  [\n    0~int,\n    1~double\n  ]~list(dyn)\n)~bool^in_list",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "neg_zero_in_list_uint",
+                expr: "-0.0 in [0u, 1.0]",
+                value: { boolValue: true },
+              },
+              ast: "@in(\n  -0^#*expr.Constant_DoubleValue#,\n  [\n    0u^#*expr.Constant_Uint64Value#,\n    1^#*expr.Constant_DoubleValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "@in(\n  -0~double,\n  [\n    0u~uint,\n    1~double\n  ]~list(dyn)\n)~bool^in_list",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "int_zero_in_list_neg_zero",
+                expr: "0 in [-0.0, 1]",
+                value: { boolValue: true },
+              },
+              ast: "@in(\n  0^#*expr.Constant_Int64Value#,\n  [\n    -0^#*expr.Constant_DoubleValue#,\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "@in(\n  0~int,\n  [\n    -0~double,\n    1~int\n  ]~list(dyn)\n)~bool^in_list",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "uint_zero_in_list_neg_zero",
+                expr: "0u in [-0.0, 1u]",
+                value: { boolValue: true },
+              },
+              ast: "@in(\n  0u^#*expr.Constant_Uint64Value#,\n  [\n    -0^#*expr.Constant_DoubleValue#,\n    1u^#*expr.Constant_Uint64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "@in(\n  0u~uint,\n  [\n    -0~double,\n    1u~uint\n  ]~list(dyn)\n)~bool^in_list",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "nested_list_neg_zero_in_list",
+                expr: "[-0.0] in [[0.0]]",
+                value: { boolValue: true },
+              },
+              ast: "@in(\n  [\n    -0^#*expr.Constant_DoubleValue#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    [\n      0^#*expr.Constant_DoubleValue#\n    ]^#*expr.Expr_ListExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "@in(\n  [\n    -0~double\n  ]~list(double),\n  [\n    [\n      0~double\n    ]~list(double)\n  ]~list(list(double))\n)~bool^in_list",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "nested_map_neg_zero_in_list",
+                expr: "{'a': -0.0} in [{'a': 0.0}]",
+                value: { boolValue: true },
+              },
+              ast: '@in(\n  {\n    "a"^#*expr.Constant_StringValue#:-0^#*expr.Constant_DoubleValue#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#,\n  [\n    {\n      "a"^#*expr.Constant_StringValue#:0^#*expr.Constant_DoubleValue#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '@in(\n  {\n    "a"~string:-0~double\n  }~map(string, double),\n  [\n    {\n      "a"~string:0~double\n    }~map(string, double)\n  ]~list(map(string, double))\n)~bool^in_list',
+              type: "bool",
+            },
           ],
         },
         {
@@ -6039,6 +7254,39 @@ export const tests: SerializedIncrementalTestSuite = {
               ast: '@in(\n  "key"^#*expr.Constant_StringValue#,\n  {\n    1u^#*expr.Constant_Uint64Value#:"str"^#*expr.Constant_StringValue#^#*expr.Expr_CreateStruct_Entry#,\n    2^#*expr.Constant_Int64Value#:b"bytes"^#*expr.Constant_BytesValue#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#\n)^#*expr.Expr_CallExpr#',
               checkedAst:
                 '@in(\n  "key"~string,\n  {\n    1u~uint:"str"~string,\n    2~int:b"bytes"~bytes\n  }~map(dyn, dyn)\n)~bool^in_map',
+              type: "bool",
+            },
+            {
+              original: {
+                name: "nan_not_in_map",
+                expr: "dyn(0.0/0.0) in {1: 'a', 2u: 'b'}",
+                value: { boolValue: false },
+              },
+              ast: '@in(\n  dyn(\n    _/_(\n      0^#*expr.Constant_DoubleValue#,\n      0^#*expr.Constant_DoubleValue#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  {\n    1^#*expr.Constant_Int64Value#:"a"^#*expr.Constant_StringValue#^#*expr.Expr_CreateStruct_Entry#,\n    2u^#*expr.Constant_Uint64Value#:"b"^#*expr.Constant_StringValue#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '@in(\n  dyn(\n    _/_(\n      0~double,\n      0~double\n    )~double^divide_double\n  )~dyn^to_dyn,\n  {\n    1~int:"a"~string,\n    2u~uint:"b"~string\n  }~map(dyn, string)\n)~bool^in_map',
+              type: "bool",
+            },
+            {
+              original: {
+                name: "neg_zero_in_map_int_key",
+                expr: "dyn(-0.0) in {0: 'a', 1u: 'b'}",
+                value: { boolValue: true },
+              },
+              ast: '@in(\n  dyn(\n    -0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#,\n  {\n    0^#*expr.Constant_Int64Value#:"a"^#*expr.Constant_StringValue#^#*expr.Expr_CreateStruct_Entry#,\n    1u^#*expr.Constant_Uint64Value#:"b"^#*expr.Constant_StringValue#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '@in(\n  dyn(\n    -0~double\n  )~dyn^to_dyn,\n  {\n    0~int:"a"~string,\n    1u~uint:"b"~string\n  }~map(dyn, string)\n)~bool^in_map',
+              type: "bool",
+            },
+            {
+              original: {
+                name: "neg_zero_in_map_uint_key",
+                expr: "dyn(-0.0) in {0u: 'a', 1: 'b'}",
+                value: { boolValue: true },
+              },
+              ast: '@in(\n  dyn(\n    -0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#,\n  {\n    0u^#*expr.Constant_Uint64Value#:"a"^#*expr.Constant_StringValue#^#*expr.Expr_CreateStruct_Entry#,\n    1^#*expr.Constant_Int64Value#:"b"^#*expr.Constant_StringValue#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '@in(\n  dyn(\n    -0~double\n  )~dyn^to_dyn,\n  {\n    0u~uint:"a"~string,\n    1~int:"b"~string\n  }~map(dyn, string)\n)~bool^in_map',
               type: "bool",
             },
           ],
@@ -6232,6 +7480,189 @@ export const tests: SerializedIncrementalTestSuite = {
               ast: "_\u003c_(\n  null^#*expr.Constant_NullValue#,\n  x^#*expr.Expr_IdentExpr#\n)^#*expr.Expr_CallExpr#",
               error:
                 "ERROR: \u003cinput\u003e:1:8: undeclared reference to 'x' (in container '')\n | null \u003c x\n | .......^",
+            },
+            {
+              original: {
+                name: "double_nan_eq_self_false",
+                expr: "x == x",
+                typeEnv: [
+                  { name: "x", ident: { type: { primitive: "DOUBLE" } } },
+                ],
+                bindings: { x: { value: { doubleValue: "NaN" } } },
+                value: { boolValue: false },
+              },
+              ast: "_==_(\n  x^#*expr.Expr_IdentExpr#,\n  x^#*expr.Expr_IdentExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst: "_==_(\n  x~double^x,\n  x~double^x\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "double_nan_ne_self_true",
+                expr: "x != x",
+                typeEnv: [
+                  { name: "x", ident: { type: { primitive: "DOUBLE" } } },
+                ],
+                bindings: { x: { value: { doubleValue: "NaN" } } },
+                value: { boolValue: true },
+              },
+              ast: "_!=_(\n  x^#*expr.Expr_IdentExpr#,\n  x^#*expr.Expr_IdentExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_!=_(\n  x~double^x,\n  x~double^x\n)~bool^not_equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "list_of_bound_nan_eq_false",
+                expr: "[x] == [x]",
+                typeEnv: [
+                  { name: "x", ident: { type: { primitive: "DOUBLE" } } },
+                ],
+                bindings: { x: { value: { doubleValue: "NaN" } } },
+                value: { boolValue: false },
+              },
+              ast: "_==_(\n  [\n    x^#*expr.Expr_IdentExpr#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    x^#*expr.Expr_IdentExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  [\n    x~double^x\n  ]~list(double),\n  [\n    x~double^x\n  ]~list(double)\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "list_of_bound_nan_ne_true",
+                expr: "[x] != [x]",
+                typeEnv: [
+                  { name: "x", ident: { type: { primitive: "DOUBLE" } } },
+                ],
+                bindings: { x: { value: { doubleValue: "NaN" } } },
+                value: { boolValue: true },
+              },
+              ast: "_!=_(\n  [\n    x^#*expr.Expr_IdentExpr#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    x^#*expr.Expr_IdentExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_!=_(\n  [\n    x~double^x\n  ]~list(double),\n  [\n    x~double^x\n  ]~list(double)\n)~bool^not_equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "bound_list_nan_eq_self_false",
+                expr: "x == x",
+                typeEnv: [
+                  {
+                    name: "x",
+                    ident: {
+                      type: { listType: { elemType: { primitive: "DOUBLE" } } },
+                    },
+                  },
+                ],
+                bindings: {
+                  x: {
+                    value: { listValue: { values: [{ doubleValue: "NaN" }] } },
+                  },
+                },
+                value: { boolValue: false },
+              },
+              ast: "_==_(\n  x^#*expr.Expr_IdentExpr#,\n  x^#*expr.Expr_IdentExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  x~list(double)^x,\n  x~list(double)^x\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "bound_list_nan_ne_self_true",
+                expr: "x != x",
+                typeEnv: [
+                  {
+                    name: "x",
+                    ident: {
+                      type: { listType: { elemType: { primitive: "DOUBLE" } } },
+                    },
+                  },
+                ],
+                bindings: {
+                  x: {
+                    value: { listValue: { values: [{ doubleValue: "NaN" }] } },
+                  },
+                },
+                value: { boolValue: true },
+              },
+              ast: "_!=_(\n  x^#*expr.Expr_IdentExpr#,\n  x^#*expr.Expr_IdentExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_!=_(\n  x~list(double)^x,\n  x~list(double)^x\n)~bool^not_equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "bound_map_nan_eq_self_false",
+                expr: "x == x",
+                typeEnv: [
+                  {
+                    name: "x",
+                    ident: {
+                      type: {
+                        mapType: {
+                          keyType: { primitive: "STRING" },
+                          valueType: { primitive: "DOUBLE" },
+                        },
+                      },
+                    },
+                  },
+                ],
+                bindings: {
+                  x: {
+                    value: {
+                      mapValue: {
+                        entries: [
+                          {
+                            key: { stringValue: "a" },
+                            value: { doubleValue: "NaN" },
+                          },
+                        ],
+                      },
+                    },
+                  },
+                },
+                value: { boolValue: false },
+              },
+              ast: "_==_(\n  x^#*expr.Expr_IdentExpr#,\n  x^#*expr.Expr_IdentExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  x~map(string, double)^x,\n  x~map(string, double)^x\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "bound_map_nan_ne_self_true",
+                expr: "x != x",
+                typeEnv: [
+                  {
+                    name: "x",
+                    ident: {
+                      type: {
+                        mapType: {
+                          keyType: { primitive: "STRING" },
+                          valueType: { primitive: "DOUBLE" },
+                        },
+                      },
+                    },
+                  },
+                ],
+                bindings: {
+                  x: {
+                    value: {
+                      mapValue: {
+                        entries: [
+                          {
+                            key: { stringValue: "a" },
+                            value: { doubleValue: "NaN" },
+                          },
+                        ],
+                      },
+                    },
+                  },
+                },
+                value: { boolValue: true },
+              },
+              ast: "_!=_(\n  x^#*expr.Expr_IdentExpr#,\n  x^#*expr.Expr_IdentExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_!=_(\n  x~map(string, double)^x,\n  x~map(string, double)^x\n)~bool^not_equals",
+              type: "bool",
             },
           ],
         },
@@ -8546,23 +9977,23 @@ export const tests: SerializedIncrementalTestSuite = {
             },
             {
               original: {
-                name: "field_assign_proto2_subnorm",
+                name: "field_assign_proto3_subnorm",
                 description:
                   "Subnormal single floats range from ~1e-38 to ~1e-45.",
                 expr: "TestAllTypes{single_float_wrapper: 1e-40}",
-                container: "cel.expr.conformance.proto2",
+                container: "cel.expr.conformance.proto3",
                 value: {
                   objectValue: {
                     "@type":
-                      "type.googleapis.com/cel.expr.conformance.proto2.TestAllTypes",
+                      "type.googleapis.com/cel.expr.conformance.proto3.TestAllTypes",
                     singleFloatWrapper: 1e-40,
                   },
                 },
               },
               ast: "TestAllTypes{\n  single_float_wrapper:1e-40^#*expr.Constant_DoubleValue#^#*expr.Expr_CreateStruct_Entry#\n}^#*expr.Expr_StructExpr#",
               checkedAst:
-                "cel.expr.conformance.proto2.TestAllTypes{\n  single_float_wrapper:1e-40~double\n}~cel.expr.conformance.proto2.TestAllTypes^cel.expr.conformance.proto2.TestAllTypes",
-              type: "cel.expr.conformance.proto2.TestAllTypes",
+                "cel.expr.conformance.proto3.TestAllTypes{\n  single_float_wrapper:1e-40~double\n}~cel.expr.conformance.proto3.TestAllTypes^cel.expr.conformance.proto3.TestAllTypes",
+              type: "cel.expr.conformance.proto3.TestAllTypes",
             },
             {
               original: {
@@ -11821,788 +13252,6 @@ export const tests: SerializedIncrementalTestSuite = {
             },
           ],
         },
-        {
-          name: "strong_proto2",
-          tests: [
-            {
-              original: {
-                name: "literal_global",
-                expr: "GlobalEnum.GAZ",
-                container: "cel.expr.conformance.proto2",
-                value: {
-                  enumValue: {
-                    type: "cel.expr.conformance.proto2.GlobalEnum",
-                    value: 2,
-                  },
-                },
-              },
-              ast: "GlobalEnum^#*expr.Expr_IdentExpr#.GAZ^#*expr.Expr_SelectExpr#",
-              checkedAst:
-                "cel.expr.conformance.proto2.GlobalEnum.GAZ~int^cel.expr.conformance.proto2.GlobalEnum.GAZ",
-              type: "int",
-            },
-            {
-              original: {
-                name: "literal_nested",
-                expr: "TestAllTypes.NestedEnum.BAR",
-                container: "cel.expr.conformance.proto2",
-                value: {
-                  enumValue: {
-                    type: "cel.expr.conformance.proto2.TestAllTypes.NestedEnum",
-                    value: 1,
-                  },
-                },
-              },
-              ast: "TestAllTypes^#*expr.Expr_IdentExpr#.NestedEnum^#*expr.Expr_SelectExpr#.BAR^#*expr.Expr_SelectExpr#",
-              checkedAst:
-                "cel.expr.conformance.proto2.TestAllTypes.NestedEnum.BAR~int^cel.expr.conformance.proto2.TestAllTypes.NestedEnum.BAR",
-              type: "int",
-            },
-            {
-              original: {
-                name: "literal_zero",
-                expr: "GlobalEnum.GOO",
-                container: "cel.expr.conformance.proto2",
-                value: {
-                  enumValue: { type: "cel.expr.conformance.proto2.GlobalEnum" },
-                },
-              },
-              ast: "GlobalEnum^#*expr.Expr_IdentExpr#.GOO^#*expr.Expr_SelectExpr#",
-              checkedAst:
-                "cel.expr.conformance.proto2.GlobalEnum.GOO~int^cel.expr.conformance.proto2.GlobalEnum.GOO",
-              type: "int",
-            },
-            {
-              original: {
-                name: "comparison_true",
-                expr: "GlobalEnum.GAR == GlobalEnum.GAR",
-                container: "cel.expr.conformance.proto2",
-                value: { boolValue: true },
-              },
-              ast: "_==_(\n  GlobalEnum^#*expr.Expr_IdentExpr#.GAR^#*expr.Expr_SelectExpr#,\n  GlobalEnum^#*expr.Expr_IdentExpr#.GAR^#*expr.Expr_SelectExpr#\n)^#*expr.Expr_CallExpr#",
-              checkedAst:
-                "_==_(\n  cel.expr.conformance.proto2.GlobalEnum.GAR~int^cel.expr.conformance.proto2.GlobalEnum.GAR,\n  cel.expr.conformance.proto2.GlobalEnum.GAR~int^cel.expr.conformance.proto2.GlobalEnum.GAR\n)~bool^equals",
-              type: "bool",
-            },
-            {
-              original: {
-                name: "comparison_false",
-                expr: "GlobalEnum.GAR == GlobalEnum.GAZ",
-                container: "cel.expr.conformance.proto2",
-                value: { boolValue: false },
-              },
-              ast: "_==_(\n  GlobalEnum^#*expr.Expr_IdentExpr#.GAR^#*expr.Expr_SelectExpr#,\n  GlobalEnum^#*expr.Expr_IdentExpr#.GAZ^#*expr.Expr_SelectExpr#\n)^#*expr.Expr_CallExpr#",
-              checkedAst:
-                "_==_(\n  cel.expr.conformance.proto2.GlobalEnum.GAR~int^cel.expr.conformance.proto2.GlobalEnum.GAR,\n  cel.expr.conformance.proto2.GlobalEnum.GAZ~int^cel.expr.conformance.proto2.GlobalEnum.GAZ\n)~bool^equals",
-              type: "bool",
-            },
-            {
-              original: {
-                name: "type_global",
-                expr: "type(GlobalEnum.GOO)",
-                container: "cel.expr.conformance.proto2",
-                value: { typeValue: "cel.expr.conformance.proto2.GlobalEnum" },
-              },
-              ast: "type(\n  GlobalEnum^#*expr.Expr_IdentExpr#.GOO^#*expr.Expr_SelectExpr#\n)^#*expr.Expr_CallExpr#",
-              checkedAst:
-                "type(\n  cel.expr.conformance.proto2.GlobalEnum.GOO~int^cel.expr.conformance.proto2.GlobalEnum.GOO\n)~type(int)^type",
-              type: "type(int)",
-            },
-            {
-              original: {
-                name: "type_nested",
-                expr: "type(TestAllTypes.NestedEnum.BAZ)",
-                container: "cel.expr.conformance.proto2",
-                value: {
-                  typeValue:
-                    "cel.expr.conformance.proto2.TestAllTypes.NestedEnum",
-                },
-              },
-              ast: "type(\n  TestAllTypes^#*expr.Expr_IdentExpr#.NestedEnum^#*expr.Expr_SelectExpr#.BAZ^#*expr.Expr_SelectExpr#\n)^#*expr.Expr_CallExpr#",
-              checkedAst:
-                "type(\n  cel.expr.conformance.proto2.TestAllTypes.NestedEnum.BAZ~int^cel.expr.conformance.proto2.TestAllTypes.NestedEnum.BAZ\n)~type(int)^type",
-              type: "type(int)",
-            },
-            {
-              original: {
-                name: "select_default",
-                expr: "TestAllTypes{}.standalone_enum",
-                container: "cel.expr.conformance.proto2",
-                value: {
-                  enumValue: {
-                    type: "cel.expr.conformance.proto2.TestAllTypes.NestedEnum",
-                  },
-                },
-              },
-              ast: "TestAllTypes{}^#*expr.Expr_StructExpr#.standalone_enum^#*expr.Expr_SelectExpr#",
-              checkedAst:
-                "cel.expr.conformance.proto2.TestAllTypes{}~cel.expr.conformance.proto2.TestAllTypes^cel.expr.conformance.proto2.TestAllTypes.standalone_enum~int",
-              type: "int",
-            },
-            {
-              original: {
-                name: "field_type",
-                expr: "type(TestAllTypes{}.standalone_enum)",
-                container: "cel.expr.conformance.proto2",
-                value: {
-                  typeValue:
-                    "cel.expr.conformance.proto2.TestAllTypes.NestedEnum",
-                },
-              },
-              ast: "type(\n  TestAllTypes{}^#*expr.Expr_StructExpr#.standalone_enum^#*expr.Expr_SelectExpr#\n)^#*expr.Expr_CallExpr#",
-              checkedAst:
-                "type(\n  cel.expr.conformance.proto2.TestAllTypes{}~cel.expr.conformance.proto2.TestAllTypes^cel.expr.conformance.proto2.TestAllTypes.standalone_enum~int\n)~type(int)^type",
-              type: "type(int)",
-            },
-            {
-              original: {
-                name: "assign_standalone_name",
-                expr: "TestAllTypes{standalone_enum: TestAllTypes.NestedEnum.BAZ}",
-                container: "cel.expr.conformance.proto2",
-                value: {
-                  objectValue: {
-                    "@type":
-                      "type.googleapis.com/cel.expr.conformance.proto2.TestAllTypes",
-                    standaloneEnum: "BAZ",
-                  },
-                },
-              },
-              ast: "TestAllTypes{\n  standalone_enum:TestAllTypes^#*expr.Expr_IdentExpr#.NestedEnum^#*expr.Expr_SelectExpr#.BAZ^#*expr.Expr_SelectExpr#^#*expr.Expr_CreateStruct_Entry#\n}^#*expr.Expr_StructExpr#",
-              checkedAst:
-                "cel.expr.conformance.proto2.TestAllTypes{\n  standalone_enum:cel.expr.conformance.proto2.TestAllTypes.NestedEnum.BAZ~int^cel.expr.conformance.proto2.TestAllTypes.NestedEnum.BAZ\n}~cel.expr.conformance.proto2.TestAllTypes^cel.expr.conformance.proto2.TestAllTypes",
-              type: "cel.expr.conformance.proto2.TestAllTypes",
-            },
-            {
-              original: {
-                name: "assign_standalone_int",
-                expr: "TestAllTypes{standalone_enum: TestAllTypes.NestedEnum(1)}",
-                container: "cel.expr.conformance.proto2",
-                value: {
-                  objectValue: {
-                    "@type":
-                      "type.googleapis.com/cel.expr.conformance.proto2.TestAllTypes",
-                    standaloneEnum: "BAR",
-                  },
-                },
-              },
-              ast: "TestAllTypes{\n  standalone_enum:TestAllTypes^#*expr.Expr_IdentExpr#.NestedEnum(\n    1^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#^#*expr.Expr_CreateStruct_Entry#\n}^#*expr.Expr_StructExpr#",
-              error:
-                "ERROR: \u003cinput\u003e:1:54: undeclared reference to 'NestedEnum' (in container 'cel.expr.conformance.proto2')\n | TestAllTypes{standalone_enum: TestAllTypes.NestedEnum(1)}\n | .....................................................^",
-            },
-            {
-              original: {
-                name: "convert_symbol_to_int",
-                expr: "int(GlobalEnum.GAZ)",
-                container: "cel.expr.conformance.proto2",
-                value: { int64Value: "2" },
-              },
-              ast: "int(\n  GlobalEnum^#*expr.Expr_IdentExpr#.GAZ^#*expr.Expr_SelectExpr#\n)^#*expr.Expr_CallExpr#",
-              checkedAst:
-                "int(\n  cel.expr.conformance.proto2.GlobalEnum.GAZ~int^cel.expr.conformance.proto2.GlobalEnum.GAZ\n)~int^int64_to_int64",
-              type: "int",
-            },
-            {
-              original: {
-                name: "convert_unnamed_to_int",
-                description: "Disable check - missing way to declare enums.",
-                expr: "int(x)",
-                disableCheck: true,
-                bindings: {
-                  x: {
-                    value: {
-                      enumValue: {
-                        type: "cel.expr.conformance.proto2.GlobalEnum",
-                        value: 444,
-                      },
-                    },
-                  },
-                },
-                value: { int64Value: "444" },
-              },
-              ast: "int(\n  x^#*expr.Expr_IdentExpr#\n)^#*expr.Expr_CallExpr#",
-              error:
-                "ERROR: \u003cinput\u003e:1:5: undeclared reference to 'x' (in container '')\n | int(x)\n | ....^",
-            },
-            {
-              original: {
-                name: "convert_int_inrange",
-                expr: "TestAllTypes.NestedEnum(2)",
-                container: "cel.expr.conformance.proto2",
-                value: {
-                  enumValue: {
-                    type: "cel.expr.conformance.proto2.TestAllTypes.NestedEnum",
-                    value: 2,
-                  },
-                },
-              },
-              ast: "TestAllTypes^#*expr.Expr_IdentExpr#.NestedEnum(\n  2^#*expr.Constant_Int64Value#\n)^#*expr.Expr_CallExpr#",
-              error:
-                "ERROR: \u003cinput\u003e:1:24: undeclared reference to 'NestedEnum' (in container 'cel.expr.conformance.proto2')\n | TestAllTypes.NestedEnum(2)\n | .......................^",
-            },
-            {
-              original: {
-                name: "convert_int_big",
-                expr: "TestAllTypes.NestedEnum(20000)",
-                container: "cel.expr.conformance.proto2",
-                value: {
-                  enumValue: {
-                    type: "cel.expr.conformance.proto2.TestAllTypes.NestedEnum",
-                    value: 20000,
-                  },
-                },
-              },
-              ast: "TestAllTypes^#*expr.Expr_IdentExpr#.NestedEnum(\n  20000^#*expr.Constant_Int64Value#\n)^#*expr.Expr_CallExpr#",
-              error:
-                "ERROR: \u003cinput\u003e:1:24: undeclared reference to 'NestedEnum' (in container 'cel.expr.conformance.proto2')\n | TestAllTypes.NestedEnum(20000)\n | .......................^",
-            },
-            {
-              original: {
-                name: "convert_int_neg",
-                expr: "GlobalEnum(-33)",
-                container: "cel.expr.conformance.proto2",
-                value: {
-                  enumValue: {
-                    type: "cel.expr.conformance.proto2.GlobalEnum",
-                    value: -33,
-                  },
-                },
-              },
-              ast: "GlobalEnum(\n  -33^#*expr.Constant_Int64Value#\n)^#*expr.Expr_CallExpr#",
-              error:
-                "ERROR: \u003cinput\u003e:1:11: undeclared reference to 'GlobalEnum' (in container 'cel.expr.conformance.proto2')\n | GlobalEnum(-33)\n | ..........^",
-            },
-            {
-              original: {
-                name: "convert_int_too_big",
-                expr: "TestAllTypes.NestedEnum(5000000000)",
-                container: "cel.expr.conformance.proto2",
-                evalError: { errors: [{ message: "range" }] },
-              },
-              ast: "TestAllTypes^#*expr.Expr_IdentExpr#.NestedEnum(\n  5000000000^#*expr.Constant_Int64Value#\n)^#*expr.Expr_CallExpr#",
-              error:
-                "ERROR: \u003cinput\u003e:1:24: undeclared reference to 'NestedEnum' (in container 'cel.expr.conformance.proto2')\n | TestAllTypes.NestedEnum(5000000000)\n | .......................^",
-            },
-            {
-              original: {
-                name: "convert_int_too_neg",
-                expr: "TestAllTypes.NestedEnum(-7000000000)",
-                container: "cel.expr.conformance.proto2",
-                evalError: { errors: [{ message: "range" }] },
-              },
-              ast: "TestAllTypes^#*expr.Expr_IdentExpr#.NestedEnum(\n  -7000000000^#*expr.Constant_Int64Value#\n)^#*expr.Expr_CallExpr#",
-              error:
-                "ERROR: \u003cinput\u003e:1:24: undeclared reference to 'NestedEnum' (in container 'cel.expr.conformance.proto2')\n | TestAllTypes.NestedEnum(-7000000000)\n | .......................^",
-            },
-            {
-              original: {
-                name: "convert_string",
-                expr: "TestAllTypes.NestedEnum('BAZ')",
-                container: "cel.expr.conformance.proto2",
-                value: {
-                  enumValue: {
-                    type: "cel.expr.conformance.proto2.TestAllTypes.NestedEnum",
-                    value: 2,
-                  },
-                },
-              },
-              ast: 'TestAllTypes^#*expr.Expr_IdentExpr#.NestedEnum(\n  "BAZ"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#',
-              error:
-                "ERROR: \u003cinput\u003e:1:24: undeclared reference to 'NestedEnum' (in container 'cel.expr.conformance.proto2')\n | TestAllTypes.NestedEnum('BAZ')\n | .......................^",
-            },
-            {
-              original: {
-                name: "convert_string_bad",
-                expr: "TestAllTypes.NestedEnum('BLETCH')",
-                container: "cel.expr.conformance.proto2",
-                evalError: { errors: [{ message: "invalid" }] },
-              },
-              ast: 'TestAllTypes^#*expr.Expr_IdentExpr#.NestedEnum(\n  "BLETCH"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#',
-              error:
-                "ERROR: \u003cinput\u003e:1:24: undeclared reference to 'NestedEnum' (in container 'cel.expr.conformance.proto2')\n | TestAllTypes.NestedEnum('BLETCH')\n | .......................^",
-            },
-          ],
-        },
-        {
-          name: "strong_proto3",
-          tests: [
-            {
-              original: {
-                name: "literal_global",
-                expr: "GlobalEnum.GAZ",
-                container: "cel.expr.conformance.proto3",
-                value: {
-                  enumValue: {
-                    type: "cel.expr.conformance.proto3.GlobalEnum",
-                    value: 2,
-                  },
-                },
-              },
-              ast: "GlobalEnum^#*expr.Expr_IdentExpr#.GAZ^#*expr.Expr_SelectExpr#",
-              checkedAst:
-                "cel.expr.conformance.proto3.GlobalEnum.GAZ~int^cel.expr.conformance.proto3.GlobalEnum.GAZ",
-              type: "int",
-            },
-            {
-              original: {
-                name: "literal_nested",
-                expr: "TestAllTypes.NestedEnum.BAR",
-                container: "cel.expr.conformance.proto3",
-                value: {
-                  enumValue: {
-                    type: "cel.expr.conformance.proto3.TestAllTypes.NestedEnum",
-                    value: 1,
-                  },
-                },
-              },
-              ast: "TestAllTypes^#*expr.Expr_IdentExpr#.NestedEnum^#*expr.Expr_SelectExpr#.BAR^#*expr.Expr_SelectExpr#",
-              checkedAst:
-                "cel.expr.conformance.proto3.TestAllTypes.NestedEnum.BAR~int^cel.expr.conformance.proto3.TestAllTypes.NestedEnum.BAR",
-              type: "int",
-            },
-            {
-              original: {
-                name: "literal_zero",
-                expr: "GlobalEnum.GOO",
-                container: "cel.expr.conformance.proto3",
-                value: {
-                  enumValue: { type: "cel.expr.conformance.proto3.GlobalEnum" },
-                },
-              },
-              ast: "GlobalEnum^#*expr.Expr_IdentExpr#.GOO^#*expr.Expr_SelectExpr#",
-              checkedAst:
-                "cel.expr.conformance.proto3.GlobalEnum.GOO~int^cel.expr.conformance.proto3.GlobalEnum.GOO",
-              type: "int",
-            },
-            {
-              original: {
-                name: "comparison_true",
-                expr: "GlobalEnum.GAR == GlobalEnum.GAR",
-                container: "cel.expr.conformance.proto3",
-                value: { boolValue: true },
-              },
-              ast: "_==_(\n  GlobalEnum^#*expr.Expr_IdentExpr#.GAR^#*expr.Expr_SelectExpr#,\n  GlobalEnum^#*expr.Expr_IdentExpr#.GAR^#*expr.Expr_SelectExpr#\n)^#*expr.Expr_CallExpr#",
-              checkedAst:
-                "_==_(\n  cel.expr.conformance.proto3.GlobalEnum.GAR~int^cel.expr.conformance.proto3.GlobalEnum.GAR,\n  cel.expr.conformance.proto3.GlobalEnum.GAR~int^cel.expr.conformance.proto3.GlobalEnum.GAR\n)~bool^equals",
-              type: "bool",
-            },
-            {
-              original: {
-                name: "comparison_false",
-                expr: "GlobalEnum.GAR == GlobalEnum.GAZ",
-                container: "cel.expr.conformance.proto3",
-                value: { boolValue: false },
-              },
-              ast: "_==_(\n  GlobalEnum^#*expr.Expr_IdentExpr#.GAR^#*expr.Expr_SelectExpr#,\n  GlobalEnum^#*expr.Expr_IdentExpr#.GAZ^#*expr.Expr_SelectExpr#\n)^#*expr.Expr_CallExpr#",
-              checkedAst:
-                "_==_(\n  cel.expr.conformance.proto3.GlobalEnum.GAR~int^cel.expr.conformance.proto3.GlobalEnum.GAR,\n  cel.expr.conformance.proto3.GlobalEnum.GAZ~int^cel.expr.conformance.proto3.GlobalEnum.GAZ\n)~bool^equals",
-              type: "bool",
-            },
-            {
-              original: {
-                name: "type_global",
-                expr: "type(GlobalEnum.GOO)",
-                container: "cel.expr.conformance.proto3",
-                value: { typeValue: "cel.expr.conformance.proto3.GlobalEnum" },
-              },
-              ast: "type(\n  GlobalEnum^#*expr.Expr_IdentExpr#.GOO^#*expr.Expr_SelectExpr#\n)^#*expr.Expr_CallExpr#",
-              checkedAst:
-                "type(\n  cel.expr.conformance.proto3.GlobalEnum.GOO~int^cel.expr.conformance.proto3.GlobalEnum.GOO\n)~type(int)^type",
-              type: "type(int)",
-            },
-            {
-              original: {
-                name: "type_nested",
-                expr: "type(TestAllTypes.NestedEnum.BAZ)",
-                container: "cel.expr.conformance.proto3",
-                value: {
-                  typeValue:
-                    "cel.expr.conformance.proto3.TestAllTypes.NestedEnum",
-                },
-              },
-              ast: "type(\n  TestAllTypes^#*expr.Expr_IdentExpr#.NestedEnum^#*expr.Expr_SelectExpr#.BAZ^#*expr.Expr_SelectExpr#\n)^#*expr.Expr_CallExpr#",
-              checkedAst:
-                "type(\n  cel.expr.conformance.proto3.TestAllTypes.NestedEnum.BAZ~int^cel.expr.conformance.proto3.TestAllTypes.NestedEnum.BAZ\n)~type(int)^type",
-              type: "type(int)",
-            },
-            {
-              original: {
-                name: "select_default",
-                expr: "TestAllTypes{}.standalone_enum",
-                container: "cel.expr.conformance.proto3",
-                value: {
-                  enumValue: {
-                    type: "cel.expr.conformance.proto3.TestAllTypes.NestedEnum",
-                  },
-                },
-              },
-              ast: "TestAllTypes{}^#*expr.Expr_StructExpr#.standalone_enum^#*expr.Expr_SelectExpr#",
-              checkedAst:
-                "cel.expr.conformance.proto3.TestAllTypes{}~cel.expr.conformance.proto3.TestAllTypes^cel.expr.conformance.proto3.TestAllTypes.standalone_enum~int",
-              type: "int",
-            },
-            {
-              original: {
-                name: "select",
-                expr: "x.standalone_enum",
-                typeEnv: [
-                  {
-                    name: "x",
-                    ident: {
-                      type: {
-                        messageType: "cel.expr.conformance.proto3.TestAllTypes",
-                      },
-                    },
-                  },
-                ],
-                container: "cel.expr.conformance.proto3",
-                bindings: {
-                  x: {
-                    value: {
-                      objectValue: {
-                        "@type":
-                          "type.googleapis.com/cel.expr.conformance.proto3.TestAllTypes",
-                        standaloneEnum: "BAZ",
-                      },
-                    },
-                  },
-                },
-                value: {
-                  enumValue: {
-                    type: "cel.expr.conformance.proto3.TestAllTypes.NestedEnum",
-                    value: 2,
-                  },
-                },
-              },
-              ast: "x^#*expr.Expr_IdentExpr#.standalone_enum^#*expr.Expr_SelectExpr#",
-              checkedAst:
-                "x~cel.expr.conformance.proto3.TestAllTypes^x.standalone_enum~int",
-              type: "int",
-            },
-            {
-              original: {
-                name: "select_big",
-                expr: "x.standalone_enum",
-                typeEnv: [
-                  {
-                    name: "x",
-                    ident: {
-                      type: {
-                        messageType: "cel.expr.conformance.proto3.TestAllTypes",
-                      },
-                    },
-                  },
-                ],
-                container: "cel.expr.conformance.proto3",
-                bindings: {
-                  x: {
-                    value: {
-                      objectValue: {
-                        "@type":
-                          "type.googleapis.com/cel.expr.conformance.proto3.TestAllTypes",
-                        standaloneEnum: 108,
-                      },
-                    },
-                  },
-                },
-                value: {
-                  enumValue: {
-                    type: "cel.expr.conformance.proto3.TestAllTypes.NestedEnum",
-                    value: 108,
-                  },
-                },
-              },
-              ast: "x^#*expr.Expr_IdentExpr#.standalone_enum^#*expr.Expr_SelectExpr#",
-              checkedAst:
-                "x~cel.expr.conformance.proto3.TestAllTypes^x.standalone_enum~int",
-              type: "int",
-            },
-            {
-              original: {
-                name: "select_neg",
-                expr: "x.standalone_enum",
-                typeEnv: [
-                  {
-                    name: "x",
-                    ident: {
-                      type: {
-                        messageType: "cel.expr.conformance.proto3.TestAllTypes",
-                      },
-                    },
-                  },
-                ],
-                container: "cel.expr.conformance.proto3",
-                bindings: {
-                  x: {
-                    value: {
-                      objectValue: {
-                        "@type":
-                          "type.googleapis.com/cel.expr.conformance.proto3.TestAllTypes",
-                        standaloneEnum: -3,
-                      },
-                    },
-                  },
-                },
-                value: {
-                  enumValue: {
-                    type: "cel.expr.conformance.proto3.TestAllTypes.NestedEnum",
-                    value: -3,
-                  },
-                },
-              },
-              ast: "x^#*expr.Expr_IdentExpr#.standalone_enum^#*expr.Expr_SelectExpr#",
-              checkedAst:
-                "x~cel.expr.conformance.proto3.TestAllTypes^x.standalone_enum~int",
-              type: "int",
-            },
-            {
-              original: {
-                name: "field_type",
-                expr: "type(TestAllTypes{}.standalone_enum)",
-                container: "cel.expr.conformance.proto3",
-                value: {
-                  typeValue:
-                    "cel.expr.conformance.proto3.TestAllTypes.NestedEnum",
-                },
-              },
-              ast: "type(\n  TestAllTypes{}^#*expr.Expr_StructExpr#.standalone_enum^#*expr.Expr_SelectExpr#\n)^#*expr.Expr_CallExpr#",
-              checkedAst:
-                "type(\n  cel.expr.conformance.proto3.TestAllTypes{}~cel.expr.conformance.proto3.TestAllTypes^cel.expr.conformance.proto3.TestAllTypes.standalone_enum~int\n)~type(int)^type",
-              type: "type(int)",
-            },
-            {
-              original: {
-                name: "assign_standalone_name",
-                expr: "TestAllTypes{standalone_enum: TestAllTypes.NestedEnum.BAZ}",
-                container: "cel.expr.conformance.proto3",
-                value: {
-                  objectValue: {
-                    "@type":
-                      "type.googleapis.com/cel.expr.conformance.proto3.TestAllTypes",
-                    standaloneEnum: "BAZ",
-                  },
-                },
-              },
-              ast: "TestAllTypes{\n  standalone_enum:TestAllTypes^#*expr.Expr_IdentExpr#.NestedEnum^#*expr.Expr_SelectExpr#.BAZ^#*expr.Expr_SelectExpr#^#*expr.Expr_CreateStruct_Entry#\n}^#*expr.Expr_StructExpr#",
-              checkedAst:
-                "cel.expr.conformance.proto3.TestAllTypes{\n  standalone_enum:cel.expr.conformance.proto3.TestAllTypes.NestedEnum.BAZ~int^cel.expr.conformance.proto3.TestAllTypes.NestedEnum.BAZ\n}~cel.expr.conformance.proto3.TestAllTypes^cel.expr.conformance.proto3.TestAllTypes",
-              type: "cel.expr.conformance.proto3.TestAllTypes",
-            },
-            {
-              original: {
-                name: "assign_standalone_int",
-                expr: "TestAllTypes{standalone_enum: TestAllTypes.NestedEnum(1)}",
-                container: "cel.expr.conformance.proto3",
-                value: {
-                  objectValue: {
-                    "@type":
-                      "type.googleapis.com/cel.expr.conformance.proto3.TestAllTypes",
-                    standaloneEnum: "BAR",
-                  },
-                },
-              },
-              ast: "TestAllTypes{\n  standalone_enum:TestAllTypes^#*expr.Expr_IdentExpr#.NestedEnum(\n    1^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#^#*expr.Expr_CreateStruct_Entry#\n}^#*expr.Expr_StructExpr#",
-              error:
-                "ERROR: \u003cinput\u003e:1:54: undeclared reference to 'NestedEnum' (in container 'cel.expr.conformance.proto3')\n | TestAllTypes{standalone_enum: TestAllTypes.NestedEnum(1)}\n | .....................................................^",
-            },
-            {
-              original: {
-                name: "assign_standalone_int_big",
-                expr: "TestAllTypes{standalone_enum: TestAllTypes.NestedEnum(99)}",
-                container: "cel.expr.conformance.proto3",
-                value: {
-                  objectValue: {
-                    "@type":
-                      "type.googleapis.com/cel.expr.conformance.proto3.TestAllTypes",
-                    standaloneEnum: 99,
-                  },
-                },
-              },
-              ast: "TestAllTypes{\n  standalone_enum:TestAllTypes^#*expr.Expr_IdentExpr#.NestedEnum(\n    99^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#^#*expr.Expr_CreateStruct_Entry#\n}^#*expr.Expr_StructExpr#",
-              error:
-                "ERROR: \u003cinput\u003e:1:54: undeclared reference to 'NestedEnum' (in container 'cel.expr.conformance.proto3')\n | TestAllTypes{standalone_enum: TestAllTypes.NestedEnum(99)}\n | .....................................................^",
-            },
-            {
-              original: {
-                name: "assign_standalone_int_neg",
-                expr: "TestAllTypes{standalone_enum: TestAllTypes.NestedEnum(-1)}",
-                container: "cel.expr.conformance.proto3",
-                value: {
-                  objectValue: {
-                    "@type":
-                      "type.googleapis.com/cel.expr.conformance.proto3.TestAllTypes",
-                    standaloneEnum: -1,
-                  },
-                },
-              },
-              ast: "TestAllTypes{\n  standalone_enum:TestAllTypes^#*expr.Expr_IdentExpr#.NestedEnum(\n    -1^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#^#*expr.Expr_CreateStruct_Entry#\n}^#*expr.Expr_StructExpr#",
-              error:
-                "ERROR: \u003cinput\u003e:1:54: undeclared reference to 'NestedEnum' (in container 'cel.expr.conformance.proto3')\n | TestAllTypes{standalone_enum: TestAllTypes.NestedEnum(-1)}\n | .....................................................^",
-            },
-            {
-              original: {
-                name: "convert_symbol_to_int",
-                expr: "int(GlobalEnum.GAZ)",
-                container: "cel.expr.conformance.proto3",
-                value: { int64Value: "2" },
-              },
-              ast: "int(\n  GlobalEnum^#*expr.Expr_IdentExpr#.GAZ^#*expr.Expr_SelectExpr#\n)^#*expr.Expr_CallExpr#",
-              checkedAst:
-                "int(\n  cel.expr.conformance.proto3.GlobalEnum.GAZ~int^cel.expr.conformance.proto3.GlobalEnum.GAZ\n)~int^int64_to_int64",
-              type: "int",
-            },
-            {
-              original: {
-                name: "convert_unnamed_to_int",
-                description: "Disable check - missing way to declare enums.",
-                expr: "int(x)",
-                disableCheck: true,
-                bindings: {
-                  x: {
-                    value: {
-                      enumValue: {
-                        type: "cel.expr.conformance.proto3.GlobalEnum",
-                        value: 444,
-                      },
-                    },
-                  },
-                },
-                value: { int64Value: "444" },
-              },
-              ast: "int(\n  x^#*expr.Expr_IdentExpr#\n)^#*expr.Expr_CallExpr#",
-              error:
-                "ERROR: \u003cinput\u003e:1:5: undeclared reference to 'x' (in container '')\n | int(x)\n | ....^",
-            },
-            {
-              original: {
-                name: "convert_unnamed_to_int_select",
-                expr: "int(x.standalone_enum)",
-                typeEnv: [
-                  {
-                    name: "x",
-                    ident: {
-                      type: {
-                        messageType: "cel.expr.conformance.proto3.TestAllTypes",
-                      },
-                    },
-                  },
-                ],
-                bindings: {
-                  x: {
-                    value: {
-                      objectValue: {
-                        "@type":
-                          "type.googleapis.com/cel.expr.conformance.proto3.TestAllTypes",
-                        standaloneEnum: -987,
-                      },
-                    },
-                  },
-                },
-                value: { int64Value: "-987" },
-              },
-              ast: "int(\n  x^#*expr.Expr_IdentExpr#.standalone_enum^#*expr.Expr_SelectExpr#\n)^#*expr.Expr_CallExpr#",
-              checkedAst:
-                "int(\n  x~cel.expr.conformance.proto3.TestAllTypes^x.standalone_enum~int\n)~int^int64_to_int64",
-              type: "int",
-            },
-            {
-              original: {
-                name: "convert_int_inrange",
-                expr: "TestAllTypes.NestedEnum(2)",
-                container: "cel.expr.conformance.proto3",
-                value: {
-                  enumValue: {
-                    type: "cel.expr.conformance.proto3.TestAllTypes.NestedEnum",
-                    value: 2,
-                  },
-                },
-              },
-              ast: "TestAllTypes^#*expr.Expr_IdentExpr#.NestedEnum(\n  2^#*expr.Constant_Int64Value#\n)^#*expr.Expr_CallExpr#",
-              error:
-                "ERROR: \u003cinput\u003e:1:24: undeclared reference to 'NestedEnum' (in container 'cel.expr.conformance.proto3')\n | TestAllTypes.NestedEnum(2)\n | .......................^",
-            },
-            {
-              original: {
-                name: "convert_int_big",
-                expr: "TestAllTypes.NestedEnum(20000)",
-                container: "cel.expr.conformance.proto3",
-                value: {
-                  enumValue: {
-                    type: "cel.expr.conformance.proto3.TestAllTypes.NestedEnum",
-                    value: 20000,
-                  },
-                },
-              },
-              ast: "TestAllTypes^#*expr.Expr_IdentExpr#.NestedEnum(\n  20000^#*expr.Constant_Int64Value#\n)^#*expr.Expr_CallExpr#",
-              error:
-                "ERROR: \u003cinput\u003e:1:24: undeclared reference to 'NestedEnum' (in container 'cel.expr.conformance.proto3')\n | TestAllTypes.NestedEnum(20000)\n | .......................^",
-            },
-            {
-              original: {
-                name: "convert_int_neg",
-                expr: "GlobalEnum(-33)",
-                container: "cel.expr.conformance.proto3",
-                value: {
-                  enumValue: {
-                    type: "cel.expr.conformance.proto3.GlobalEnum",
-                    value: -33,
-                  },
-                },
-              },
-              ast: "GlobalEnum(\n  -33^#*expr.Constant_Int64Value#\n)^#*expr.Expr_CallExpr#",
-              error:
-                "ERROR: \u003cinput\u003e:1:11: undeclared reference to 'GlobalEnum' (in container 'cel.expr.conformance.proto3')\n | GlobalEnum(-33)\n | ..........^",
-            },
-            {
-              original: {
-                name: "convert_int_too_big",
-                expr: "TestAllTypes.NestedEnum(5000000000)",
-                container: "cel.expr.conformance.proto3",
-                evalError: { errors: [{ message: "range" }] },
-              },
-              ast: "TestAllTypes^#*expr.Expr_IdentExpr#.NestedEnum(\n  5000000000^#*expr.Constant_Int64Value#\n)^#*expr.Expr_CallExpr#",
-              error:
-                "ERROR: \u003cinput\u003e:1:24: undeclared reference to 'NestedEnum' (in container 'cel.expr.conformance.proto3')\n | TestAllTypes.NestedEnum(5000000000)\n | .......................^",
-            },
-            {
-              original: {
-                name: "convert_int_too_neg",
-                expr: "TestAllTypes.NestedEnum(-7000000000)",
-                container: "cel.expr.conformance.proto3",
-                evalError: { errors: [{ message: "range" }] },
-              },
-              ast: "TestAllTypes^#*expr.Expr_IdentExpr#.NestedEnum(\n  -7000000000^#*expr.Constant_Int64Value#\n)^#*expr.Expr_CallExpr#",
-              error:
-                "ERROR: \u003cinput\u003e:1:24: undeclared reference to 'NestedEnum' (in container 'cel.expr.conformance.proto3')\n | TestAllTypes.NestedEnum(-7000000000)\n | .......................^",
-            },
-            {
-              original: {
-                name: "convert_string",
-                expr: "TestAllTypes.NestedEnum('BAZ')",
-                container: "cel.expr.conformance.proto3",
-                value: {
-                  enumValue: {
-                    type: "cel.expr.conformance.proto3.TestAllTypes.NestedEnum",
-                    value: 2,
-                  },
-                },
-              },
-              ast: 'TestAllTypes^#*expr.Expr_IdentExpr#.NestedEnum(\n  "BAZ"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#',
-              error:
-                "ERROR: \u003cinput\u003e:1:24: undeclared reference to 'NestedEnum' (in container 'cel.expr.conformance.proto3')\n | TestAllTypes.NestedEnum('BAZ')\n | .......................^",
-            },
-            {
-              original: {
-                name: "convert_string_bad",
-                expr: "TestAllTypes.NestedEnum('BLETCH')",
-                container: "cel.expr.conformance.proto3",
-                evalError: { errors: [{ message: "invalid" }] },
-              },
-              ast: 'TestAllTypes^#*expr.Expr_IdentExpr#.NestedEnum(\n  "BLETCH"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#',
-              error:
-                "ERROR: \u003cinput\u003e:1:24: undeclared reference to 'NestedEnum' (in container 'cel.expr.conformance.proto3')\n | TestAllTypes.NestedEnum('BLETCH')\n | .......................^",
-            },
-          ],
-        },
       ],
     },
     {
@@ -15116,6 +15765,494 @@ export const tests: SerializedIncrementalTestSuite = {
               checkedAst:
                 'size(\n  {\n    1~int:"one"~string,\n    2~int:"two"~string,\n    3~int:"three"~string\n  }~map(int, string)\n)~int^size_map',
               type: "int",
+            },
+          ],
+        },
+      ],
+    },
+    {
+      name: "lists_ext",
+      suites: [
+        {
+          name: "slice",
+          tests: [
+            {
+              original: {
+                name: "sublist",
+                expr: "[1, 2, 3, 4].slice(1, 3) == [2, 3]",
+              },
+              ast: "_==_(\n  [\n    1^#*expr.Constant_Int64Value#,\n    2^#*expr.Constant_Int64Value#,\n    3^#*expr.Constant_Int64Value#,\n    4^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#.slice(\n    1^#*expr.Constant_Int64Value#,\n    3^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#,\n  [\n    2^#*expr.Constant_Int64Value#,\n    3^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:19: undeclared reference to 'slice' (in container '')\n | [1, 2, 3, 4].slice(1, 3) == [2, 3]\n | ..................^",
+            },
+            {
+              original: {
+                name: "full",
+                expr: "[1, 2, 3, 4].slice(0, 4) == [1, 2, 3, 4]",
+              },
+              ast: "_==_(\n  [\n    1^#*expr.Constant_Int64Value#,\n    2^#*expr.Constant_Int64Value#,\n    3^#*expr.Constant_Int64Value#,\n    4^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#.slice(\n    0^#*expr.Constant_Int64Value#,\n    4^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#,\n  [\n    1^#*expr.Constant_Int64Value#,\n    2^#*expr.Constant_Int64Value#,\n    3^#*expr.Constant_Int64Value#,\n    4^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:19: undeclared reference to 'slice' (in container '')\n | [1, 2, 3, 4].slice(0, 4) == [1, 2, 3, 4]\n | ..................^",
+            },
+            {
+              original: {
+                name: "empty_start",
+                expr: "[1, 2, 3, 4].slice(0, 0) == []",
+              },
+              ast: "_==_(\n  [\n    1^#*expr.Constant_Int64Value#,\n    2^#*expr.Constant_Int64Value#,\n    3^#*expr.Constant_Int64Value#,\n    4^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#.slice(\n    0^#*expr.Constant_Int64Value#,\n    0^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#,\n  []^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:19: undeclared reference to 'slice' (in container '')\n | [1, 2, 3, 4].slice(0, 0) == []\n | ..................^",
+            },
+            {
+              original: {
+                name: "empty_middle",
+                expr: "[1, 2, 3, 4].slice(2, 2) == []",
+              },
+              ast: "_==_(\n  [\n    1^#*expr.Constant_Int64Value#,\n    2^#*expr.Constant_Int64Value#,\n    3^#*expr.Constant_Int64Value#,\n    4^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#.slice(\n    2^#*expr.Constant_Int64Value#,\n    2^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#,\n  []^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:19: undeclared reference to 'slice' (in container '')\n | [1, 2, 3, 4].slice(2, 2) == []\n | ..................^",
+            },
+            {
+              original: {
+                name: "empty_end",
+                expr: "[1, 2, 3, 4].slice(4, 4) == []",
+              },
+              ast: "_==_(\n  [\n    1^#*expr.Constant_Int64Value#,\n    2^#*expr.Constant_Int64Value#,\n    3^#*expr.Constant_Int64Value#,\n    4^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#.slice(\n    4^#*expr.Constant_Int64Value#,\n    4^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#,\n  []^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:19: undeclared reference to 'slice' (in container '')\n | [1, 2, 3, 4].slice(4, 4) == []\n | ..................^",
+            },
+            {
+              original: {
+                name: "start_greater_than_end",
+                expr: "[1, 2, 3, 4].slice(3, 1)",
+                evalError: { errors: [{ message: "invalid_argument" }] },
+              },
+              ast: "[\n  1^#*expr.Constant_Int64Value#,\n  2^#*expr.Constant_Int64Value#,\n  3^#*expr.Constant_Int64Value#,\n  4^#*expr.Constant_Int64Value#\n]^#*expr.Expr_ListExpr#.slice(\n  3^#*expr.Constant_Int64Value#,\n  1^#*expr.Constant_Int64Value#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:19: undeclared reference to 'slice' (in container '')\n | [1, 2, 3, 4].slice(3, 1)\n | ..................^",
+            },
+            {
+              original: {
+                name: "end_greater_than_length",
+                expr: "[1, 2, 3, 4].slice(1, 5)",
+                evalError: { errors: [{ message: "invalid_argument" }] },
+              },
+              ast: "[\n  1^#*expr.Constant_Int64Value#,\n  2^#*expr.Constant_Int64Value#,\n  3^#*expr.Constant_Int64Value#,\n  4^#*expr.Constant_Int64Value#\n]^#*expr.Expr_ListExpr#.slice(\n  1^#*expr.Constant_Int64Value#,\n  5^#*expr.Constant_Int64Value#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:19: undeclared reference to 'slice' (in container '')\n | [1, 2, 3, 4].slice(1, 5)\n | ..................^",
+            },
+            {
+              original: {
+                name: "negative_start_index",
+                expr: "[1, 2, 3, 4].slice(-1, 2)",
+                evalError: { errors: [{ message: "invalid_argument" }] },
+              },
+              ast: "[\n  1^#*expr.Constant_Int64Value#,\n  2^#*expr.Constant_Int64Value#,\n  3^#*expr.Constant_Int64Value#,\n  4^#*expr.Constant_Int64Value#\n]^#*expr.Expr_ListExpr#.slice(\n  -1^#*expr.Constant_Int64Value#,\n  2^#*expr.Constant_Int64Value#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:19: undeclared reference to 'slice' (in container '')\n | [1, 2, 3, 4].slice(-1, 2)\n | ..................^",
+            },
+            {
+              original: {
+                name: "negative_end_index",
+                expr: "[1, 2, 3, 4].slice(1, -1)",
+                evalError: { errors: [{ message: "invalid_argument" }] },
+              },
+              ast: "[\n  1^#*expr.Constant_Int64Value#,\n  2^#*expr.Constant_Int64Value#,\n  3^#*expr.Constant_Int64Value#,\n  4^#*expr.Constant_Int64Value#\n]^#*expr.Expr_ListExpr#.slice(\n  1^#*expr.Constant_Int64Value#,\n  -1^#*expr.Constant_Int64Value#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:19: undeclared reference to 'slice' (in container '')\n | [1, 2, 3, 4].slice(1, -1)\n | ..................^",
+            },
+          ],
+        },
+        {
+          name: "flatten",
+          tests: [
+            {
+              original: {
+                name: "default_depth",
+                expr: "[1, [2, 3], [4]].flatten() == [1, 2, 3, 4]",
+              },
+              ast: "_==_(\n  [\n    1^#*expr.Constant_Int64Value#,\n    [\n      2^#*expr.Constant_Int64Value#,\n      3^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      4^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#\n  ]^#*expr.Expr_ListExpr#.flatten()^#*expr.Expr_CallExpr#,\n  [\n    1^#*expr.Constant_Int64Value#,\n    2^#*expr.Constant_Int64Value#,\n    3^#*expr.Constant_Int64Value#,\n    4^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:25: undeclared reference to 'flatten' (in container '')\n | [1, [2, 3], [4]].flatten() == [1, 2, 3, 4]\n | ........................^",
+            },
+            {
+              original: {
+                name: "default_depth_nested",
+                expr: "[1, [2, [3, 4]]].flatten() == [1, 2, [3, 4]]",
+              },
+              ast: "_==_(\n  [\n    1^#*expr.Constant_Int64Value#,\n    [\n      2^#*expr.Constant_Int64Value#,\n      [\n        3^#*expr.Constant_Int64Value#,\n        4^#*expr.Constant_Int64Value#\n      ]^#*expr.Expr_ListExpr#\n    ]^#*expr.Expr_ListExpr#\n  ]^#*expr.Expr_ListExpr#.flatten()^#*expr.Expr_CallExpr#,\n  [\n    1^#*expr.Constant_Int64Value#,\n    2^#*expr.Constant_Int64Value#,\n    [\n      3^#*expr.Constant_Int64Value#,\n      4^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:25: undeclared reference to 'flatten' (in container '')\n | [1, [2, [3, 4]]].flatten() == [1, 2, [3, 4]]\n | ........................^",
+            },
+            {
+              original: {
+                name: "empty_sublists",
+                expr: "[1, 2, [], [], [3, 4]].flatten() == [1, 2, 3, 4]",
+              },
+              ast: "_==_(\n  [\n    1^#*expr.Constant_Int64Value#,\n    2^#*expr.Constant_Int64Value#,\n    []^#*expr.Expr_ListExpr#,\n    []^#*expr.Expr_ListExpr#,\n    [\n      3^#*expr.Constant_Int64Value#,\n      4^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#\n  ]^#*expr.Expr_ListExpr#.flatten()^#*expr.Expr_CallExpr#,\n  [\n    1^#*expr.Constant_Int64Value#,\n    2^#*expr.Constant_Int64Value#,\n    3^#*expr.Constant_Int64Value#,\n    4^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:31: undeclared reference to 'flatten' (in container '')\n | [1, 2, [], [], [3, 4]].flatten() == [1, 2, 3, 4]\n | ..............................^",
+            },
+            {
+              original: {
+                name: "depth_two",
+                expr: "[1, [2, [3, [4]]]].flatten(2) == [1, 2, 3, [4]]",
+              },
+              ast: "_==_(\n  [\n    1^#*expr.Constant_Int64Value#,\n    [\n      2^#*expr.Constant_Int64Value#,\n      [\n        3^#*expr.Constant_Int64Value#,\n        [\n          4^#*expr.Constant_Int64Value#\n        ]^#*expr.Expr_ListExpr#\n      ]^#*expr.Expr_ListExpr#\n    ]^#*expr.Expr_ListExpr#\n  ]^#*expr.Expr_ListExpr#.flatten(\n    2^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#,\n  [\n    1^#*expr.Constant_Int64Value#,\n    2^#*expr.Constant_Int64Value#,\n    3^#*expr.Constant_Int64Value#,\n    [\n      4^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:27: undeclared reference to 'flatten' (in container '')\n | [1, [2, [3, [4]]]].flatten(2) == [1, 2, 3, [4]]\n | ..........................^",
+            },
+            {
+              original: {
+                name: "depth_zero",
+                expr: "[1, [2, 3]].flatten(0) == [1, [2, 3]]",
+              },
+              ast: "_==_(\n  [\n    1^#*expr.Constant_Int64Value#,\n    [\n      2^#*expr.Constant_Int64Value#,\n      3^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#\n  ]^#*expr.Expr_ListExpr#.flatten(\n    0^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#,\n  [\n    1^#*expr.Constant_Int64Value#,\n    [\n      2^#*expr.Constant_Int64Value#,\n      3^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:20: undeclared reference to 'flatten' (in container '')\n | [1, [2, 3]].flatten(0) == [1, [2, 3]]\n | ...................^",
+            },
+            {
+              original: { name: "empty_list", expr: "dyn([]).flatten() == []" },
+              ast: "_==_(\n  dyn(\n    []^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#.flatten()^#*expr.Expr_CallExpr#,\n  []^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:16: undeclared reference to 'flatten' (in container '')\n | dyn([]).flatten() == []\n | ...............^",
+            },
+            {
+              original: {
+                name: "already_flat",
+                expr: "dyn([1, 2, 3]).flatten() == [1, 2, 3]",
+              },
+              ast: "_==_(\n  dyn(\n    [\n      1^#*expr.Constant_Int64Value#,\n      2^#*expr.Constant_Int64Value#,\n      3^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#.flatten()^#*expr.Expr_CallExpr#,\n  [\n    1^#*expr.Constant_Int64Value#,\n    2^#*expr.Constant_Int64Value#,\n    3^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:23: undeclared reference to 'flatten' (in container '')\n | dyn([1, 2, 3]).flatten() == [1, 2, 3]\n | ......................^",
+            },
+            {
+              original: {
+                name: "negative_depth",
+                expr: "[1, [2, 3]].flatten(-1)",
+                evalError: { errors: [{ message: "invalid_argument" }] },
+              },
+              ast: "[\n  1^#*expr.Constant_Int64Value#,\n  [\n    2^#*expr.Constant_Int64Value#,\n    3^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n]^#*expr.Expr_ListExpr#.flatten(\n  -1^#*expr.Constant_Int64Value#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:20: undeclared reference to 'flatten' (in container '')\n | [1, [2, 3]].flatten(-1)\n | ...................^",
+            },
+          ],
+        },
+        {
+          name: "distinct",
+          tests: [
+            {
+              original: {
+                name: "ints",
+                expr: "[1, 2, 2, 3, 3, 3].distinct() == [1, 2, 3]",
+              },
+              ast: "_==_(\n  [\n    1^#*expr.Constant_Int64Value#,\n    2^#*expr.Constant_Int64Value#,\n    2^#*expr.Constant_Int64Value#,\n    3^#*expr.Constant_Int64Value#,\n    3^#*expr.Constant_Int64Value#,\n    3^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#.distinct()^#*expr.Expr_CallExpr#,\n  [\n    1^#*expr.Constant_Int64Value#,\n    2^#*expr.Constant_Int64Value#,\n    3^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:28: undeclared reference to 'distinct' (in container '')\n | [1, 2, 2, 3, 3, 3].distinct() == [1, 2, 3]\n | ...........................^",
+            },
+            {
+              original: {
+                name: "strings",
+                expr: '["b", "b", "c", "a", "c"].distinct() == ["b", "c", "a"]',
+              },
+              ast: '_==_(\n  [\n    "b"^#*expr.Constant_StringValue#,\n    "b"^#*expr.Constant_StringValue#,\n    "c"^#*expr.Constant_StringValue#,\n    "a"^#*expr.Constant_StringValue#,\n    "c"^#*expr.Constant_StringValue#\n  ]^#*expr.Expr_ListExpr#.distinct()^#*expr.Expr_CallExpr#,\n  [\n    "b"^#*expr.Constant_StringValue#,\n    "c"^#*expr.Constant_StringValue#,\n    "a"^#*expr.Constant_StringValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                'ERROR: \u003cinput\u003e:1:35: undeclared reference to \'distinct\' (in container \'\')\n | ["b", "b", "c", "a", "c"].distinct() == ["b", "c", "a"]\n | ..................................^',
+            },
+            {
+              original: {
+                name: "heterogeneous",
+                expr: '[1, "b", 2, "b"].distinct() == [1, "b", 2]',
+              },
+              ast: '_==_(\n  [\n    1^#*expr.Constant_Int64Value#,\n    "b"^#*expr.Constant_StringValue#,\n    2^#*expr.Constant_Int64Value#,\n    "b"^#*expr.Constant_StringValue#\n  ]^#*expr.Expr_ListExpr#.distinct()^#*expr.Expr_CallExpr#,\n  [\n    1^#*expr.Constant_Int64Value#,\n    "b"^#*expr.Constant_StringValue#,\n    2^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                'ERROR: \u003cinput\u003e:1:26: undeclared reference to \'distinct\' (in container \'\')\n | [1, "b", 2, "b"].distinct() == [1, "b", 2]\n | .........................^',
+            },
+            {
+              original: { name: "empty", expr: "[].distinct() == []" },
+              ast: "_==_(\n  []^#*expr.Expr_ListExpr#.distinct()^#*expr.Expr_CallExpr#,\n  []^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:12: undeclared reference to 'distinct' (in container '')\n | [].distinct() == []\n | ...........^",
+            },
+            {
+              original: {
+                name: "single_element",
+                expr: "[1].distinct() == [1]",
+              },
+              ast: "_==_(\n  [\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#.distinct()^#*expr.Expr_CallExpr#,\n  [\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:13: undeclared reference to 'distinct' (in container '')\n | [1].distinct() == [1]\n | ............^",
+            },
+            {
+              original: {
+                name: "uints",
+                expr: "[2u, 5u, 100u, 1u, 1u, 5u].distinct() == [2u, 5u, 100u, 1u]",
+              },
+              ast: "_==_(\n  [\n    2u^#*expr.Constant_Uint64Value#,\n    5u^#*expr.Constant_Uint64Value#,\n    100u^#*expr.Constant_Uint64Value#,\n    1u^#*expr.Constant_Uint64Value#,\n    1u^#*expr.Constant_Uint64Value#,\n    5u^#*expr.Constant_Uint64Value#\n  ]^#*expr.Expr_ListExpr#.distinct()^#*expr.Expr_CallExpr#,\n  [\n    2u^#*expr.Constant_Uint64Value#,\n    5u^#*expr.Constant_Uint64Value#,\n    100u^#*expr.Constant_Uint64Value#,\n    1u^#*expr.Constant_Uint64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:36: undeclared reference to 'distinct' (in container '')\n | [2u, 5u, 100u, 1u, 1u, 5u].distinct() == [2u, 5u, 100u, 1u]\n | ...................................^",
+            },
+            {
+              original: {
+                name: "bools",
+                expr: "[false, true, true, false].distinct() == [false, true]",
+              },
+              ast: "_==_(\n  [\n    false^#*expr.Constant_BoolValue#,\n    true^#*expr.Constant_BoolValue#,\n    true^#*expr.Constant_BoolValue#,\n    false^#*expr.Constant_BoolValue#\n  ]^#*expr.Expr_ListExpr#.distinct()^#*expr.Expr_CallExpr#,\n  [\n    false^#*expr.Constant_BoolValue#,\n    true^#*expr.Constant_BoolValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:36: undeclared reference to 'distinct' (in container '')\n | [false, true, true, false].distinct() == [false, true]\n | ...................................^",
+            },
+          ],
+        },
+        {
+          name: "range",
+          tests: [
+            {
+              original: {
+                name: "positive",
+                expr: "lists.range(5) == [0, 1, 2, 3, 4]",
+              },
+              ast: "_==_(\n  lists^#*expr.Expr_IdentExpr#.range(\n    5^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#,\n  [\n    0^#*expr.Constant_Int64Value#,\n    1^#*expr.Constant_Int64Value#,\n    2^#*expr.Constant_Int64Value#,\n    3^#*expr.Constant_Int64Value#,\n    4^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'lists' (in container '')\n | lists.range(5) == [0, 1, 2, 3, 4]\n | ^\nERROR: \u003cinput\u003e:1:12: undeclared reference to 'range' (in container '')\n | lists.range(5) == [0, 1, 2, 3, 4]\n | ...........^",
+            },
+            {
+              original: { name: "zero", expr: "lists.range(0) == []" },
+              ast: "_==_(\n  lists^#*expr.Expr_IdentExpr#.range(\n    0^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#,\n  []^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'lists' (in container '')\n | lists.range(0) == []\n | ^\nERROR: \u003cinput\u003e:1:12: undeclared reference to 'range' (in container '')\n | lists.range(0) == []\n | ...........^",
+            },
+            {
+              original: { name: "single", expr: "lists.range(1) == [0]" },
+              ast: "_==_(\n  lists^#*expr.Expr_IdentExpr#.range(\n    1^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#,\n  [\n    0^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'lists' (in container '')\n | lists.range(1) == [0]\n | ^\nERROR: \u003cinput\u003e:1:12: undeclared reference to 'range' (in container '')\n | lists.range(1) == [0]\n | ...........^",
+            },
+            {
+              original: {
+                name: "negative_error",
+                expr: "lists.range(-1)",
+                evalError: { errors: [{ message: "invalid_argument" }] },
+              },
+              ast: "lists^#*expr.Expr_IdentExpr#.range(\n  -1^#*expr.Constant_Int64Value#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'lists' (in container '')\n | lists.range(-1)\n | ^\nERROR: \u003cinput\u003e:1:12: undeclared reference to 'range' (in container '')\n | lists.range(-1)\n | ...........^",
+            },
+            {
+              original: {
+                name: "limit_exceeded_error",
+                expr: "lists.range(1000001)",
+                evalError: { errors: [{ message: "invalid_argument" }] },
+              },
+              ast: "lists^#*expr.Expr_IdentExpr#.range(\n  1000001^#*expr.Constant_Int64Value#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'lists' (in container '')\n | lists.range(1000001)\n | ^\nERROR: \u003cinput\u003e:1:12: undeclared reference to 'range' (in container '')\n | lists.range(1000001)\n | ...........^",
+            },
+          ],
+        },
+        {
+          name: "reverse",
+          tests: [
+            {
+              original: {
+                name: "integers",
+                expr: "[5, 3, 1, 2].reverse() == [2, 1, 3, 5]",
+              },
+              ast: "_==_(\n  [\n    5^#*expr.Constant_Int64Value#,\n    3^#*expr.Constant_Int64Value#,\n    1^#*expr.Constant_Int64Value#,\n    2^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#.reverse()^#*expr.Expr_CallExpr#,\n  [\n    2^#*expr.Constant_Int64Value#,\n    1^#*expr.Constant_Int64Value#,\n    3^#*expr.Constant_Int64Value#,\n    5^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:21: found no matching overload for 'reverse' applied to 'list(int).()'\n | [5, 3, 1, 2].reverse() == [2, 1, 3, 5]\n | ....................^",
+            },
+            {
+              original: {
+                name: "strings",
+                expr: '["are", "you", "as", "bored"].reverse() == ["bored", "as", "you", "are"]',
+              },
+              ast: '_==_(\n  [\n    "are"^#*expr.Constant_StringValue#,\n    "you"^#*expr.Constant_StringValue#,\n    "as"^#*expr.Constant_StringValue#,\n    "bored"^#*expr.Constant_StringValue#\n  ]^#*expr.Expr_ListExpr#.reverse()^#*expr.Expr_CallExpr#,\n  [\n    "bored"^#*expr.Constant_StringValue#,\n    "as"^#*expr.Constant_StringValue#,\n    "you"^#*expr.Constant_StringValue#,\n    "are"^#*expr.Constant_StringValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                'ERROR: \u003cinput\u003e:1:38: found no matching overload for \'reverse\' applied to \'list(string).()\'\n | ["are", "you", "as", "bored"].reverse() == ["bored", "as", "you", "are"]\n | .....................................^',
+            },
+            {
+              original: { name: "empty", expr: "[].reverse() == []" },
+              ast: "_==_(\n  []^#*expr.Expr_ListExpr#.reverse()^#*expr.Expr_CallExpr#,\n  []^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:11: found no matching overload for 'reverse' applied to 'list(dyn).()'\n | [].reverse() == []\n | ..........^",
+            },
+            {
+              original: { name: "single", expr: "[1].reverse() == [1]" },
+              ast: "_==_(\n  [\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#.reverse()^#*expr.Expr_CallExpr#,\n  [\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:12: found no matching overload for 'reverse' applied to 'list(int).()'\n | [1].reverse() == [1]\n | ...........^",
+            },
+            {
+              original: {
+                name: "double_reverse",
+                expr: "[false, true, true].reverse().reverse() == [false, true, true]",
+              },
+              ast: "_==_(\n  [\n    false^#*expr.Constant_BoolValue#,\n    true^#*expr.Constant_BoolValue#,\n    true^#*expr.Constant_BoolValue#\n  ]^#*expr.Expr_ListExpr#.reverse()^#*expr.Expr_CallExpr#.reverse()^#*expr.Expr_CallExpr#,\n  [\n    false^#*expr.Constant_BoolValue#,\n    true^#*expr.Constant_BoolValue#,\n    true^#*expr.Constant_BoolValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:28: found no matching overload for 'reverse' applied to 'list(bool).()'\n | [false, true, true].reverse().reverse() == [false, true, true]\n | ...........................^\nERROR: \u003cinput\u003e:1:41: found no matching overload for '_==_' applied to '(string, list(bool))'\n | [false, true, true].reverse().reverse() == [false, true, true]\n | ........................................^",
+            },
+          ],
+        },
+        {
+          name: "sort",
+          tests: [
+            {
+              original: {
+                name: "integers",
+                expr: "[3, 2, 1].sort() == [1, 2, 3]",
+              },
+              ast: "_==_(\n  [\n    3^#*expr.Constant_Int64Value#,\n    2^#*expr.Constant_Int64Value#,\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#.sort()^#*expr.Expr_CallExpr#,\n  [\n    1^#*expr.Constant_Int64Value#,\n    2^#*expr.Constant_Int64Value#,\n    3^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:15: undeclared reference to 'sort' (in container '')\n | [3, 2, 1].sort() == [1, 2, 3]\n | ..............^",
+            },
+            {
+              original: {
+                name: "uints",
+                expr: "[42u, 3u, 1337u].sort() == [3u, 42u, 1337u]",
+              },
+              ast: "_==_(\n  [\n    42u^#*expr.Constant_Uint64Value#,\n    3u^#*expr.Constant_Uint64Value#,\n    1337u^#*expr.Constant_Uint64Value#\n  ]^#*expr.Expr_ListExpr#.sort()^#*expr.Expr_CallExpr#,\n  [\n    3u^#*expr.Constant_Uint64Value#,\n    42u^#*expr.Constant_Uint64Value#,\n    1337u^#*expr.Constant_Uint64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:22: undeclared reference to 'sort' (in container '')\n | [42u, 3u, 1337u].sort() == [3u, 42u, 1337u]\n | .....................^",
+            },
+            {
+              original: {
+                name: "doubles",
+                expr: "[1.0, -1.5, 2.0].sort() == [-1.5, 1.0, 2.0]",
+              },
+              ast: "_==_(\n  [\n    1^#*expr.Constant_DoubleValue#,\n    -1.5^#*expr.Constant_DoubleValue#,\n    2^#*expr.Constant_DoubleValue#\n  ]^#*expr.Expr_ListExpr#.sort()^#*expr.Expr_CallExpr#,\n  [\n    -1.5^#*expr.Constant_DoubleValue#,\n    1^#*expr.Constant_DoubleValue#,\n    2^#*expr.Constant_DoubleValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:22: undeclared reference to 'sort' (in container '')\n | [1.0, -1.5, 2.0].sort() == [-1.5, 1.0, 2.0]\n | .....................^",
+            },
+            {
+              original: {
+                name: "strings",
+                expr: '["b", "c", "a"].sort() == ["a", "b", "c"]',
+              },
+              ast: '_==_(\n  [\n    "b"^#*expr.Constant_StringValue#,\n    "c"^#*expr.Constant_StringValue#,\n    "a"^#*expr.Constant_StringValue#\n  ]^#*expr.Expr_ListExpr#.sort()^#*expr.Expr_CallExpr#,\n  [\n    "a"^#*expr.Constant_StringValue#,\n    "b"^#*expr.Constant_StringValue#,\n    "c"^#*expr.Constant_StringValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                'ERROR: \u003cinput\u003e:1:21: undeclared reference to \'sort\' (in container \'\')\n | ["b", "c", "a"].sort() == ["a", "b", "c"]\n | ....................^',
+            },
+            {
+              original: {
+                name: "bytes",
+                expr: '[b"d", b"a", b"aa"].sort() == [b"a", b"aa", b"d"]',
+              },
+              ast: '_==_(\n  [\n    b"d"^#*expr.Constant_BytesValue#,\n    b"a"^#*expr.Constant_BytesValue#,\n    b"aa"^#*expr.Constant_BytesValue#\n  ]^#*expr.Expr_ListExpr#.sort()^#*expr.Expr_CallExpr#,\n  [\n    b"a"^#*expr.Constant_BytesValue#,\n    b"aa"^#*expr.Constant_BytesValue#,\n    b"d"^#*expr.Constant_BytesValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                'ERROR: \u003cinput\u003e:1:25: undeclared reference to \'sort\' (in container \'\')\n | [b"d", b"a", b"aa"].sort() == [b"a", b"aa", b"d"]\n | ........................^',
+            },
+            {
+              original: {
+                name: "bools",
+                expr: "[true, false, true].sort() == [false, true, true]",
+              },
+              ast: "_==_(\n  [\n    true^#*expr.Constant_BoolValue#,\n    false^#*expr.Constant_BoolValue#,\n    true^#*expr.Constant_BoolValue#\n  ]^#*expr.Expr_ListExpr#.sort()^#*expr.Expr_CallExpr#,\n  [\n    false^#*expr.Constant_BoolValue#,\n    true^#*expr.Constant_BoolValue#,\n    true^#*expr.Constant_BoolValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:25: undeclared reference to 'sort' (in container '')\n | [true, false, true].sort() == [false, true, true]\n | ........................^",
+            },
+            {
+              original: {
+                name: "durations",
+                expr: "[duration('1m'), duration('2s'), duration('3h')].sort() == [duration('2s'), duration('1m'), duration('3h')]",
+              },
+              ast: '_==_(\n  [\n    duration(\n      "1m"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#,\n    duration(\n      "2s"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#,\n    duration(\n      "3h"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#\n  ]^#*expr.Expr_ListExpr#.sort()^#*expr.Expr_CallExpr#,\n  [\n    duration(\n      "2s"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#,\n    duration(\n      "1m"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#,\n    duration(\n      "3h"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:54: undeclared reference to 'sort' (in container '')\n | [duration('1m'), duration('2s'), duration('3h')].sort() == [duration('2s'), duration('1m'), duration('3h')]\n | .....................................................^",
+            },
+            {
+              original: {
+                name: "timestamps",
+                expr: "[timestamp('2024-01-03T00:00:00Z'), timestamp('2024-01-01T00:00:00Z')].sort() == [timestamp('2024-01-01T00:00:00Z'), timestamp('2024-01-03T00:00:00Z')]",
+              },
+              ast: '_==_(\n  [\n    timestamp(\n      "2024-01-03T00:00:00Z"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#,\n    timestamp(\n      "2024-01-01T00:00:00Z"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#\n  ]^#*expr.Expr_ListExpr#.sort()^#*expr.Expr_CallExpr#,\n  [\n    timestamp(\n      "2024-01-01T00:00:00Z"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#,\n    timestamp(\n      "2024-01-03T00:00:00Z"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:76: undeclared reference to 'sort' (in container '')\n | [timestamp('2024-01-03T00:00:00Z'), timestamp('2024-01-01T00:00:00Z')].sort() == [timestamp('2024-01-01T00:00:00Z'), timestamp('2024-01-03T00:00:00Z')]\n | ...........................................................................^",
+            },
+            {
+              original: { name: "empty", expr: "[].sort() == []" },
+              ast: "_==_(\n  []^#*expr.Expr_ListExpr#.sort()^#*expr.Expr_CallExpr#,\n  []^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:8: undeclared reference to 'sort' (in container '')\n | [].sort() == []\n | .......^",
+            },
+            {
+              original: { name: "single", expr: "[1].sort() == [1]" },
+              ast: "_==_(\n  [\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#.sort()^#*expr.Expr_CallExpr#,\n  [\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:9: undeclared reference to 'sort' (in container '')\n | [1].sort() == [1]\n | ........^",
+            },
+            {
+              original: {
+                name: "mixed_types_error",
+                expr: '[1, "b"].sort()',
+                evalError: { errors: [{ message: "invalid_argument" }] },
+              },
+              ast: '[\n  1^#*expr.Constant_Int64Value#,\n  "b"^#*expr.Constant_StringValue#\n]^#*expr.Expr_ListExpr#.sort()^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:14: undeclared reference to 'sort' (in container '')\n | [1, \"b\"].sort()\n | .............^",
+            },
+            {
+              original: {
+                name: "incomparable_type_error",
+                expr: "dyn([[1, 2, 3]]).sort()",
+                evalError: { errors: [{ message: "invalid_argument" }] },
+              },
+              ast: "dyn(\n  [\n    [\n      1^#*expr.Constant_Int64Value#,\n      2^#*expr.Constant_Int64Value#,\n      3^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#.sort()^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:22: undeclared reference to 'sort' (in container '')\n | dyn([[1, 2, 3]]).sort()\n | .....................^",
+            },
+          ],
+        },
+        {
+          name: "sortBy",
+          tests: [
+            {
+              original: {
+                name: "number_key",
+                expr: "[-3, 1, -5, -2, 4].sortBy(e, -(e * e)) == [-5, 4, -3, -2, 1]",
+              },
+              ast: "_==_(\n  [\n    -3^#*expr.Constant_Int64Value#,\n    1^#*expr.Constant_Int64Value#,\n    -5^#*expr.Constant_Int64Value#,\n    -2^#*expr.Constant_Int64Value#,\n    4^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#.sortBy(\n    e^#*expr.Expr_IdentExpr#,\n    -_(\n      _*_(\n        e^#*expr.Expr_IdentExpr#,\n        e^#*expr.Expr_IdentExpr#\n      )^#*expr.Expr_CallExpr#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  [\n    -5^#*expr.Constant_Int64Value#,\n    4^#*expr.Constant_Int64Value#,\n    -3^#*expr.Constant_Int64Value#,\n    -2^#*expr.Constant_Int64Value#,\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:26: undeclared reference to 'sortBy' (in container '')\n | [-3, 1, -5, -2, 4].sortBy(e, -(e * e)) == [-5, 4, -3, -2, 1]\n | .........................^\nERROR: \u003cinput\u003e:1:27: undeclared reference to 'e' (in container '')\n | [-3, 1, -5, -2, 4].sortBy(e, -(e * e)) == [-5, 4, -3, -2, 1]\n | ..........................^\nERROR: \u003cinput\u003e:1:32: undeclared reference to 'e' (in container '')\n | [-3, 1, -5, -2, 4].sortBy(e, -(e * e)) == [-5, 4, -3, -2, 1]\n | ...............................^\nERROR: \u003cinput\u003e:1:36: undeclared reference to 'e' (in container '')\n | [-3, 1, -5, -2, 4].sortBy(e, -(e * e)) == [-5, 4, -3, -2, 1]\n | ...................................^",
+            },
+            {
+              original: {
+                name: "identity_key",
+                expr: "[1, 2, 3].sortBy(e, -e) == [3, 2, 1]",
+              },
+              ast: "_==_(\n  [\n    1^#*expr.Constant_Int64Value#,\n    2^#*expr.Constant_Int64Value#,\n    3^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#.sortBy(\n    e^#*expr.Expr_IdentExpr#,\n    -_(\n      e^#*expr.Expr_IdentExpr#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  [\n    3^#*expr.Constant_Int64Value#,\n    2^#*expr.Constant_Int64Value#,\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:17: undeclared reference to 'sortBy' (in container '')\n | [1, 2, 3].sortBy(e, -e) == [3, 2, 1]\n | ................^\nERROR: \u003cinput\u003e:1:18: undeclared reference to 'e' (in container '')\n | [1, 2, 3].sortBy(e, -e) == [3, 2, 1]\n | .................^\nERROR: \u003cinput\u003e:1:22: undeclared reference to 'e' (in container '')\n | [1, 2, 3].sortBy(e, -e) == [3, 2, 1]\n | .....................^",
+            },
+            {
+              original: {
+                name: "string_key",
+                expr: '["a", "c", "b", "first"].sortBy(e, e == "first" ? "" : e) == ["first", "a", "b", "c"]',
+              },
+              ast: '_==_(\n  [\n    "a"^#*expr.Constant_StringValue#,\n    "c"^#*expr.Constant_StringValue#,\n    "b"^#*expr.Constant_StringValue#,\n    "first"^#*expr.Constant_StringValue#\n  ]^#*expr.Expr_ListExpr#.sortBy(\n    e^#*expr.Expr_IdentExpr#,\n    _?_:_(\n      _==_(\n        e^#*expr.Expr_IdentExpr#,\n        "first"^#*expr.Constant_StringValue#\n      )^#*expr.Expr_CallExpr#,\n      ""^#*expr.Constant_StringValue#,\n      e^#*expr.Expr_IdentExpr#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  [\n    "first"^#*expr.Constant_StringValue#,\n    "a"^#*expr.Constant_StringValue#,\n    "b"^#*expr.Constant_StringValue#,\n    "c"^#*expr.Constant_StringValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                'ERROR: \u003cinput\u003e:1:32: undeclared reference to \'sortBy\' (in container \'\')\n | ["a", "c", "b", "first"].sortBy(e, e == "first" ? "" : e) == ["first", "a", "b", "c"]\n | ...............................^\nERROR: \u003cinput\u003e:1:33: undeclared reference to \'e\' (in container \'\')\n | ["a", "c", "b", "first"].sortBy(e, e == "first" ? "" : e) == ["first", "a", "b", "c"]\n | ................................^\nERROR: \u003cinput\u003e:1:36: undeclared reference to \'e\' (in container \'\')\n | ["a", "c", "b", "first"].sortBy(e, e == "first" ? "" : e) == ["first", "a", "b", "c"]\n | ...................................^\nERROR: \u003cinput\u003e:1:56: undeclared reference to \'e\' (in container \'\')\n | ["a", "c", "b", "first"].sortBy(e, e == "first" ? "" : e) == ["first", "a", "b", "c"]\n | .......................................................^',
+            },
+            {
+              original: { name: "empty", expr: "[].sortBy(e, e) == []" },
+              ast: "_==_(\n  []^#*expr.Expr_ListExpr#.sortBy(\n    e^#*expr.Expr_IdentExpr#,\n    e^#*expr.Expr_IdentExpr#\n  )^#*expr.Expr_CallExpr#,\n  []^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:10: undeclared reference to 'sortBy' (in container '')\n | [].sortBy(e, e) == []\n | .........^\nERROR: \u003cinput\u003e:1:11: undeclared reference to 'e' (in container '')\n | [].sortBy(e, e) == []\n | ..........^\nERROR: \u003cinput\u003e:1:14: undeclared reference to 'e' (in container '')\n | [].sortBy(e, e) == []\n | .............^",
+            },
+            {
+              original: { name: "single", expr: '["a"].sortBy(e, e) == ["a"]' },
+              ast: '_==_(\n  [\n    "a"^#*expr.Constant_StringValue#\n  ]^#*expr.Expr_ListExpr#.sortBy(\n    e^#*expr.Expr_IdentExpr#,\n    e^#*expr.Expr_IdentExpr#\n  )^#*expr.Expr_CallExpr#,\n  [\n    "a"^#*expr.Constant_StringValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:13: undeclared reference to 'sortBy' (in container '')\n | [\"a\"].sortBy(e, e) == [\"a\"]\n | ............^\nERROR: \u003cinput\u003e:1:14: undeclared reference to 'e' (in container '')\n | [\"a\"].sortBy(e, e) == [\"a\"]\n | .............^\nERROR: \u003cinput\u003e:1:17: undeclared reference to 'e' (in container '')\n | [\"a\"].sortBy(e, e) == [\"a\"]\n | ................^",
+            },
+            {
+              original: {
+                name: "mixed_key_types_error",
+                expr: '[[1], ["a"]].sortBy(e, e[0])',
+                evalError: { errors: [{ message: "invalid_argument" }] },
+              },
+              ast: '[\n  [\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    "a"^#*expr.Constant_StringValue#\n  ]^#*expr.Expr_ListExpr#\n]^#*expr.Expr_ListExpr#.sortBy(\n  e^#*expr.Expr_IdentExpr#,\n  _[_](\n    e^#*expr.Expr_IdentExpr#,\n    0^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:20: undeclared reference to 'sortBy' (in container '')\n | [[1], [\"a\"]].sortBy(e, e[0])\n | ...................^\nERROR: \u003cinput\u003e:1:21: undeclared reference to 'e' (in container '')\n | [[1], [\"a\"]].sortBy(e, e[0])\n | ....................^\nERROR: \u003cinput\u003e:1:24: undeclared reference to 'e' (in container '')\n | [[1], [\"a\"]].sortBy(e, e[0])\n | .......................^",
             },
           ],
         },
@@ -18806,6 +19943,1009 @@ export const tests: SerializedIncrementalTestSuite = {
             },
           ],
         },
+        {
+          name: "namespace_shadowing",
+          tests: [
+            {
+              original: {
+                name: "basic",
+                expr: "y",
+                typeEnv: [
+                  {
+                    name: "com.example.y",
+                    ident: { type: { primitive: "BOOL" } },
+                  },
+                  { name: "y", ident: { type: { primitive: "STRING" } } },
+                ],
+                container: "com.example",
+                bindings: {
+                  "com.example.y": { value: { boolValue: true } },
+                  y: { value: { stringValue: "string" } },
+                },
+                value: { boolValue: true },
+              },
+              ast: "y^#*expr.Expr_IdentExpr#",
+              checkedAst: "com.example.y~bool^com.example.y",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "disambiguation",
+                expr: ".y",
+                typeEnv: [
+                  {
+                    name: "com.example.y",
+                    ident: { type: { primitive: "STRING" } },
+                  },
+                  { name: "y", ident: { type: { primitive: "STRING" } } },
+                ],
+                container: "com.example",
+                bindings: {
+                  "com.example.y": { value: { stringValue: "com.example.y" } },
+                  y: { value: { stringValue: "y" } },
+                },
+                value: { stringValue: "y" },
+              },
+              ast: ".y^#*expr.Expr_IdentExpr#",
+              checkedAst: "y~string^y",
+              type: "string",
+            },
+            {
+              original: {
+                name: "comprehension_shadowing",
+                expr: "[0].exists(y, y == 0)",
+                typeEnv: [
+                  {
+                    name: "com.example.y",
+                    ident: { type: { primitive: "INT64" } },
+                  },
+                ],
+                container: "com.example",
+                bindings: { "com.example.y": { value: { int64Value: "42" } } },
+                value: { boolValue: true },
+              },
+              ast: "__comprehension__(\n  // Variable\n  y,\n  // Target\n  [\n    0^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#,\n  // Accumulator\n  @result,\n  // Init\n  false^#*expr.Constant_BoolValue#,\n  // LoopCondition\n  @not_strictly_false(\n    !_(\n      @result^#*expr.Expr_IdentExpr#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  // LoopStep\n  _||_(\n    @result^#*expr.Expr_IdentExpr#,\n    _==_(\n      y^#*expr.Expr_IdentExpr#,\n      0^#*expr.Constant_Int64Value#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  // Result\n  @result^#*expr.Expr_IdentExpr#)^#*expr.Expr_ComprehensionExpr#",
+              checkedAst:
+                "__comprehension__(\n  // Variable\n  y,\n  // Target\n  [\n    0~int\n  ]~list(int),\n  // Accumulator\n  @result,\n  // Init\n  false~bool,\n  // LoopCondition\n  @not_strictly_false(\n    !_(\n      @result~bool^@result\n    )~bool^logical_not\n  )~bool^not_strictly_false,\n  // LoopStep\n  _||_(\n    @result~bool^@result,\n    _==_(\n      com.example.y~int^com.example.y,\n      0~int\n    )~bool^equals\n  )~bool^logical_or,\n  // Result\n  @result~bool^@result)~bool",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "comprehension_shadowing_disambiguation",
+                expr: "['compre'].exists(y, .y == 'y')",
+                typeEnv: [
+                  { name: "y", ident: { type: { primitive: "STRING" } } },
+                ],
+                container: "com.example",
+                bindings: { y: { value: { stringValue: "y" } } },
+                value: { boolValue: true },
+              },
+              ast: '__comprehension__(\n  // Variable\n  y,\n  // Target\n  [\n    "compre"^#*expr.Constant_StringValue#\n  ]^#*expr.Expr_ListExpr#,\n  // Accumulator\n  @result,\n  // Init\n  false^#*expr.Constant_BoolValue#,\n  // LoopCondition\n  @not_strictly_false(\n    !_(\n      @result^#*expr.Expr_IdentExpr#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  // LoopStep\n  _||_(\n    @result^#*expr.Expr_IdentExpr#,\n    _==_(\n      .y^#*expr.Expr_IdentExpr#,\n      "y"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  // Result\n  @result^#*expr.Expr_IdentExpr#)^#*expr.Expr_ComprehensionExpr#',
+              checkedAst:
+                '__comprehension__(\n  // Variable\n  y,\n  // Target\n  [\n    "compre"~string\n  ]~list(string),\n  // Accumulator\n  @result,\n  // Init\n  false~bool,\n  // LoopCondition\n  @not_strictly_false(\n    !_(\n      @result~bool^@result\n    )~bool^logical_not\n  )~bool^not_strictly_false,\n  // LoopStep\n  _||_(\n    @result~bool^@result,\n    _==_(\n      y~string^y,\n      "y"~string\n    )~bool^equals\n  )~bool^logical_or,\n  // Result\n  @result~bool^@result)~bool',
+              type: "bool",
+            },
+            {
+              original: {
+                name: "comprehension_shadowing_parse_only",
+                expr: "[0].exists(y, y == 0)",
+                disableCheck: true,
+                typeEnv: [
+                  {
+                    name: "com.example.y",
+                    ident: { type: { primitive: "INT64" } },
+                  },
+                ],
+                container: "com.example",
+                bindings: { "com.example.y": { value: { int64Value: "42" } } },
+                value: { boolValue: true },
+              },
+              ast: "__comprehension__(\n  // Variable\n  y,\n  // Target\n  [\n    0^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#,\n  // Accumulator\n  @result,\n  // Init\n  false^#*expr.Constant_BoolValue#,\n  // LoopCondition\n  @not_strictly_false(\n    !_(\n      @result^#*expr.Expr_IdentExpr#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  // LoopStep\n  _||_(\n    @result^#*expr.Expr_IdentExpr#,\n    _==_(\n      y^#*expr.Expr_IdentExpr#,\n      0^#*expr.Constant_Int64Value#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  // Result\n  @result^#*expr.Expr_IdentExpr#)^#*expr.Expr_ComprehensionExpr#",
+              checkedAst:
+                "__comprehension__(\n  // Variable\n  y,\n  // Target\n  [\n    0~int\n  ]~list(int),\n  // Accumulator\n  @result,\n  // Init\n  false~bool,\n  // LoopCondition\n  @not_strictly_false(\n    !_(\n      @result~bool^@result\n    )~bool^logical_not\n  )~bool^not_strictly_false,\n  // LoopStep\n  _||_(\n    @result~bool^@result,\n    _==_(\n      com.example.y~int^com.example.y,\n      0~int\n    )~bool^equals\n  )~bool^logical_or,\n  // Result\n  @result~bool^@result)~bool",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "comprehension_shadowing_selector",
+                expr: "[{'z': 0}].exists(y, y.z == 0)",
+                typeEnv: [
+                  { name: "y.z", ident: { type: { primitive: "INT64" } } },
+                ],
+                bindings: { "y.z": { value: { int64Value: "42" } } },
+                value: { boolValue: true },
+              },
+              ast: '__comprehension__(\n  // Variable\n  y,\n  // Target\n  [\n    {\n      "z"^#*expr.Constant_StringValue#:0^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  ]^#*expr.Expr_ListExpr#,\n  // Accumulator\n  @result,\n  // Init\n  false^#*expr.Constant_BoolValue#,\n  // LoopCondition\n  @not_strictly_false(\n    !_(\n      @result^#*expr.Expr_IdentExpr#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  // LoopStep\n  _||_(\n    @result^#*expr.Expr_IdentExpr#,\n    _==_(\n      y^#*expr.Expr_IdentExpr#.z^#*expr.Expr_SelectExpr#,\n      0^#*expr.Constant_Int64Value#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  // Result\n  @result^#*expr.Expr_IdentExpr#)^#*expr.Expr_ComprehensionExpr#',
+              checkedAst:
+                '__comprehension__(\n  // Variable\n  y,\n  // Target\n  [\n    {\n      "z"~string:0~int\n    }~map(string, int)\n  ]~list(map(string, int)),\n  // Accumulator\n  @result,\n  // Init\n  false~bool,\n  // LoopCondition\n  @not_strictly_false(\n    !_(\n      @result~bool^@result\n    )~bool^logical_not\n  )~bool^not_strictly_false,\n  // LoopStep\n  _||_(\n    @result~bool^@result,\n    _==_(\n      y.z~int^y.z,\n      0~int\n    )~bool^equals\n  )~bool^logical_or,\n  // Result\n  @result~bool^@result)~bool',
+              type: "bool",
+            },
+            {
+              original: {
+                name: "comprehension_shadowing_selector_parse_only",
+                expr: "[{'z': 0}].exists(y, y.z == 0)",
+                disableCheck: true,
+                typeEnv: [
+                  { name: "y.z", ident: { type: { primitive: "INT64" } } },
+                ],
+                bindings: { "y.z": { value: { int64Value: "42" } } },
+                value: { boolValue: true },
+              },
+              ast: '__comprehension__(\n  // Variable\n  y,\n  // Target\n  [\n    {\n      "z"^#*expr.Constant_StringValue#:0^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  ]^#*expr.Expr_ListExpr#,\n  // Accumulator\n  @result,\n  // Init\n  false^#*expr.Constant_BoolValue#,\n  // LoopCondition\n  @not_strictly_false(\n    !_(\n      @result^#*expr.Expr_IdentExpr#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  // LoopStep\n  _||_(\n    @result^#*expr.Expr_IdentExpr#,\n    _==_(\n      y^#*expr.Expr_IdentExpr#.z^#*expr.Expr_SelectExpr#,\n      0^#*expr.Constant_Int64Value#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  // Result\n  @result^#*expr.Expr_IdentExpr#)^#*expr.Expr_ComprehensionExpr#',
+              checkedAst:
+                '__comprehension__(\n  // Variable\n  y,\n  // Target\n  [\n    {\n      "z"~string:0~int\n    }~map(string, int)\n  ]~list(map(string, int)),\n  // Accumulator\n  @result,\n  // Init\n  false~bool,\n  // LoopCondition\n  @not_strictly_false(\n    !_(\n      @result~bool^@result\n    )~bool^logical_not\n  )~bool^not_strictly_false,\n  // LoopStep\n  _||_(\n    @result~bool^@result,\n    _==_(\n      y.z~int^y.z,\n      0~int\n    )~bool^equals\n  )~bool^logical_or,\n  // Result\n  @result~bool^@result)~bool',
+              type: "bool",
+            },
+            {
+              original: {
+                name: "comprehension_shadowing_namespaced_selector",
+                expr: "[{'z': 0}].exists(y, y.z == 0)",
+                typeEnv: [
+                  {
+                    name: "com.example.y.z",
+                    ident: { type: { primitive: "INT64" } },
+                  },
+                ],
+                container: "com.example",
+                bindings: {
+                  "com.example.y.z": { value: { int64Value: "42" } },
+                },
+                value: { boolValue: true },
+              },
+              ast: '__comprehension__(\n  // Variable\n  y,\n  // Target\n  [\n    {\n      "z"^#*expr.Constant_StringValue#:0^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  ]^#*expr.Expr_ListExpr#,\n  // Accumulator\n  @result,\n  // Init\n  false^#*expr.Constant_BoolValue#,\n  // LoopCondition\n  @not_strictly_false(\n    !_(\n      @result^#*expr.Expr_IdentExpr#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  // LoopStep\n  _||_(\n    @result^#*expr.Expr_IdentExpr#,\n    _==_(\n      y^#*expr.Expr_IdentExpr#.z^#*expr.Expr_SelectExpr#,\n      0^#*expr.Constant_Int64Value#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  // Result\n  @result^#*expr.Expr_IdentExpr#)^#*expr.Expr_ComprehensionExpr#',
+              checkedAst:
+                '__comprehension__(\n  // Variable\n  y,\n  // Target\n  [\n    {\n      "z"~string:0~int\n    }~map(string, int)\n  ]~list(map(string, int)),\n  // Accumulator\n  @result,\n  // Init\n  false~bool,\n  // LoopCondition\n  @not_strictly_false(\n    !_(\n      @result~bool^@result\n    )~bool^logical_not\n  )~bool^not_strictly_false,\n  // LoopStep\n  _||_(\n    @result~bool^@result,\n    _==_(\n      com.example.y.z~int^com.example.y.z,\n      0~int\n    )~bool^equals\n  )~bool^logical_or,\n  // Result\n  @result~bool^@result)~bool',
+              type: "bool",
+            },
+            {
+              original: {
+                name: "comprehension_shadowing_namespaced_selector_parse_only",
+                expr: "[{'z': 0}].exists(y, y.z == 0)",
+                disableCheck: true,
+                typeEnv: [
+                  {
+                    name: "com.example.y.z",
+                    ident: { type: { primitive: "INT64" } },
+                  },
+                ],
+                container: "com.example",
+                bindings: {
+                  "com.example.y.z": { value: { int64Value: "42" } },
+                },
+                value: { boolValue: true },
+              },
+              ast: '__comprehension__(\n  // Variable\n  y,\n  // Target\n  [\n    {\n      "z"^#*expr.Constant_StringValue#:0^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  ]^#*expr.Expr_ListExpr#,\n  // Accumulator\n  @result,\n  // Init\n  false^#*expr.Constant_BoolValue#,\n  // LoopCondition\n  @not_strictly_false(\n    !_(\n      @result^#*expr.Expr_IdentExpr#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  // LoopStep\n  _||_(\n    @result^#*expr.Expr_IdentExpr#,\n    _==_(\n      y^#*expr.Expr_IdentExpr#.z^#*expr.Expr_SelectExpr#,\n      0^#*expr.Constant_Int64Value#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  // Result\n  @result^#*expr.Expr_IdentExpr#)^#*expr.Expr_ComprehensionExpr#',
+              checkedAst:
+                '__comprehension__(\n  // Variable\n  y,\n  // Target\n  [\n    {\n      "z"~string:0~int\n    }~map(string, int)\n  ]~list(map(string, int)),\n  // Accumulator\n  @result,\n  // Init\n  false~bool,\n  // LoopCondition\n  @not_strictly_false(\n    !_(\n      @result~bool^@result\n    )~bool^logical_not\n  )~bool^not_strictly_false,\n  // LoopStep\n  _||_(\n    @result~bool^@result,\n    _==_(\n      com.example.y.z~int^com.example.y.z,\n      0~int\n    )~bool^equals\n  )~bool^logical_or,\n  // Result\n  @result~bool^@result)~bool',
+              type: "bool",
+            },
+            {
+              original: {
+                name: "comprehension_shadowing_namespaced_selector_disambiguation",
+                expr: "[{'z': 'compre'}].exists(y, .y.z == 'y.z')",
+                typeEnv: [
+                  {
+                    name: "com.example.y.z",
+                    ident: { type: { primitive: "STRING" } },
+                  },
+                  { name: "y.z", ident: { type: { primitive: "STRING" } } },
+                ],
+                container: "com.example",
+                bindings: {
+                  "com.example.y.z": {
+                    value: { stringValue: "com.example.y.z" },
+                  },
+                  "y.z": { value: { stringValue: "y.z" } },
+                },
+                value: { boolValue: true },
+              },
+              ast: '__comprehension__(\n  // Variable\n  y,\n  // Target\n  [\n    {\n      "z"^#*expr.Constant_StringValue#:"compre"^#*expr.Constant_StringValue#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  ]^#*expr.Expr_ListExpr#,\n  // Accumulator\n  @result,\n  // Init\n  false^#*expr.Constant_BoolValue#,\n  // LoopCondition\n  @not_strictly_false(\n    !_(\n      @result^#*expr.Expr_IdentExpr#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  // LoopStep\n  _||_(\n    @result^#*expr.Expr_IdentExpr#,\n    _==_(\n      .y^#*expr.Expr_IdentExpr#.z^#*expr.Expr_SelectExpr#,\n      "y.z"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  // Result\n  @result^#*expr.Expr_IdentExpr#)^#*expr.Expr_ComprehensionExpr#',
+              checkedAst:
+                '__comprehension__(\n  // Variable\n  y,\n  // Target\n  [\n    {\n      "z"~string:"compre"~string\n    }~map(string, string)\n  ]~list(map(string, string)),\n  // Accumulator\n  @result,\n  // Init\n  false~bool,\n  // LoopCondition\n  @not_strictly_false(\n    !_(\n      @result~bool^@result\n    )~bool^logical_not\n  )~bool^not_strictly_false,\n  // LoopStep\n  _||_(\n    @result~bool^@result,\n    _==_(\n      y.z~string^y.z,\n      "y.z"~string\n    )~bool^equals\n  )~bool^logical_or,\n  // Result\n  @result~bool^@result)~bool',
+              type: "bool",
+            },
+            {
+              original: {
+                name: "comprehension_shadowing_nesting",
+                expr: "[1].exists(y, [0].exists(y, y == 0))",
+                typeEnv: [
+                  {
+                    name: "com.example.y",
+                    ident: { type: { primitive: "INT64" } },
+                  },
+                  { name: "y", ident: { type: { primitive: "INT64" } } },
+                ],
+                container: "com.example",
+                bindings: {
+                  "com.example.y": { value: { int64Value: "42" } },
+                  y: { value: { int64Value: "42" } },
+                },
+                value: { boolValue: true },
+              },
+              ast: "__comprehension__(\n  // Variable\n  y,\n  // Target\n  [\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#,\n  // Accumulator\n  @result,\n  // Init\n  false^#*expr.Constant_BoolValue#,\n  // LoopCondition\n  @not_strictly_false(\n    !_(\n      @result^#*expr.Expr_IdentExpr#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  // LoopStep\n  _||_(\n    @result^#*expr.Expr_IdentExpr#,\n    __comprehension__(\n      // Variable\n      y,\n      // Target\n      [\n        0^#*expr.Constant_Int64Value#\n      ]^#*expr.Expr_ListExpr#,\n      // Accumulator\n      @result,\n      // Init\n      false^#*expr.Constant_BoolValue#,\n      // LoopCondition\n      @not_strictly_false(\n        !_(\n          @result^#*expr.Expr_IdentExpr#\n        )^#*expr.Expr_CallExpr#\n      )^#*expr.Expr_CallExpr#,\n      // LoopStep\n      _||_(\n        @result^#*expr.Expr_IdentExpr#,\n        _==_(\n          y^#*expr.Expr_IdentExpr#,\n          0^#*expr.Constant_Int64Value#\n        )^#*expr.Expr_CallExpr#\n      )^#*expr.Expr_CallExpr#,\n      // Result\n      @result^#*expr.Expr_IdentExpr#)^#*expr.Expr_ComprehensionExpr#\n  )^#*expr.Expr_CallExpr#,\n  // Result\n  @result^#*expr.Expr_IdentExpr#)^#*expr.Expr_ComprehensionExpr#",
+              checkedAst:
+                "__comprehension__(\n  // Variable\n  y,\n  // Target\n  [\n    1~int\n  ]~list(int),\n  // Accumulator\n  @result,\n  // Init\n  false~bool,\n  // LoopCondition\n  @not_strictly_false(\n    !_(\n      @result~bool^@result\n    )~bool^logical_not\n  )~bool^not_strictly_false,\n  // LoopStep\n  _||_(\n    @result~bool^@result,\n    __comprehension__(\n      // Variable\n      y,\n      // Target\n      [\n        0~int\n      ]~list(int),\n      // Accumulator\n      @result,\n      // Init\n      false~bool,\n      // LoopCondition\n      @not_strictly_false(\n        !_(\n          @result~bool^@result\n        )~bool^logical_not\n      )~bool^not_strictly_false,\n      // LoopStep\n      _||_(\n        @result~bool^@result,\n        _==_(\n          com.example.y~int^com.example.y,\n          0~int\n        )~bool^equals\n      )~bool^logical_or,\n      // Result\n      @result~bool^@result)~bool\n  )~bool^logical_or,\n  // Result\n  @result~bool^@result)~bool",
+              type: "bool",
+            },
+          ],
+        },
+      ],
+    },
+    {
+      name: "network_ext",
+      suites: [
+        {
+          name: "ip_type",
+          tests: [
+            {
+              original: {
+                name: "parse_ipv4",
+                description: "Successfully parse a standard IPv4 address",
+                expr: "string(ip('192.168.0.1'))",
+                value: { stringValue: "192.168.0.1" },
+              },
+              ast: 'string(\n  ip(\n    "192.168.0.1"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:10: undeclared reference to 'ip' (in container '')\n | string(ip('192.168.0.1'))\n | .........^",
+            },
+            {
+              original: {
+                name: "parse_invalid_ipv4",
+                description: "Fail to parse an invalid IPv4 address",
+                expr: "ip('192.168.0.1.0')",
+                evalError: {
+                  errors: [
+                    {
+                      message:
+                        "IP Address '192.168.0.1.0' parse error during conversion from string",
+                    },
+                  ],
+                },
+              },
+              ast: 'ip(\n  "192.168.0.1.0"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:3: undeclared reference to 'ip' (in container '')\n | ip('192.168.0.1.0')\n | ..^",
+            },
+            {
+              original: {
+                name: "is_ip_valid_ipv4",
+                description: "isIP returns true for valid IPv4",
+                expr: "isIP('192.168.0.1')",
+                value: { boolValue: true },
+              },
+              ast: 'isIP(\n  "192.168.0.1"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:5: undeclared reference to 'isIP' (in container '')\n | isIP('192.168.0.1')\n | ....^",
+            },
+            {
+              original: {
+                name: "is_ip_invalid_ipv4",
+                description: "isIP returns false for invalid IPv4",
+                expr: "isIP('192.168.0.1.0')",
+                value: { boolValue: false },
+              },
+              ast: 'isIP(\n  "192.168.0.1.0"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:5: undeclared reference to 'isIP' (in container '')\n | isIP('192.168.0.1.0')\n | ....^",
+            },
+            {
+              original: {
+                name: "ip_is_canonical_valid_ipv4",
+                description: "ip.isCanonical returns true for valid IPv4",
+                expr: "ip.isCanonical('127.0.0.1')",
+                value: { boolValue: true },
+              },
+              ast: 'ip^#*expr.Expr_IdentExpr#.isCanonical(\n  "127.0.0.1"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'ip' (in container '')\n | ip.isCanonical('127.0.0.1')\n | ^\nERROR: \u003cinput\u003e:1:15: undeclared reference to 'isCanonical' (in container '')\n | ip.isCanonical('127.0.0.1')\n | ..............^",
+            },
+            {
+              original: {
+                name: "ip_is_canonical_invalid_ipv4",
+                description: "ip.isCanonical errors on invalid address string",
+                expr: "ip.isCanonical('127.0.0.1.0')",
+                evalError: {
+                  errors: [
+                    {
+                      message:
+                        "IP Address '127.0.0.1.0' parse error during conversion from string",
+                    },
+                  ],
+                },
+              },
+              ast: 'ip^#*expr.Expr_IdentExpr#.isCanonical(\n  "127.0.0.1.0"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'ip' (in container '')\n | ip.isCanonical('127.0.0.1.0')\n | ^\nERROR: \u003cinput\u003e:1:15: undeclared reference to 'isCanonical' (in container '')\n | ip.isCanonical('127.0.0.1.0')\n | ..............^",
+            },
+            {
+              original: {
+                name: "ip_is_canonical_non_canonical_ipv6",
+                description: "IPv6 with uppercase letters is not canonical",
+                expr: "ip.isCanonical('2001:DB8::68')",
+                value: { boolValue: false },
+              },
+              ast: 'ip^#*expr.Expr_IdentExpr#.isCanonical(\n  "2001:DB8::68"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'ip' (in container '')\n | ip.isCanonical('2001:DB8::68')\n | ^\nERROR: \u003cinput\u003e:1:15: undeclared reference to 'isCanonical' (in container '')\n | ip.isCanonical('2001:DB8::68')\n | ..............^",
+            },
+            {
+              original: {
+                name: "parse_ipv6",
+                expr: "string(ip('2001:db8::68'))",
+                value: { stringValue: "2001:db8::68" },
+              },
+              ast: 'string(\n  ip(\n    "2001:db8::68"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:10: undeclared reference to 'ip' (in container '')\n | string(ip('2001:db8::68'))\n | .........^",
+            },
+            {
+              original: {
+                name: "parse_invalid_ipv6",
+                expr: "ip('2001:db8:::68')",
+                evalError: {
+                  errors: [
+                    { message: "IP Address '2001:db8:::68' parse error" },
+                  ],
+                },
+              },
+              ast: 'ip(\n  "2001:db8:::68"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:3: undeclared reference to 'ip' (in container '')\n | ip('2001:db8:::68')\n | ..^",
+            },
+            {
+              original: {
+                name: "parse_invalid_ipv6_with_zone",
+                expr: "ip('fe80::1%en0')",
+                evalError: {
+                  errors: [
+                    { message: "IP Address with zone value is not allowed" },
+                  ],
+                },
+              },
+              ast: 'ip(\n  "fe80::1%en0"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:3: undeclared reference to 'ip' (in container '')\n | ip('fe80::1%en0')\n | ..^",
+            },
+            {
+              original: {
+                name: "parse_invalid_ipv4_in_ipv6",
+                expr: "ip('::ffff:192.168.0.1')",
+                evalError: {
+                  errors: [
+                    { message: "IPv4-mapped IPv6 address is not allowed" },
+                  ],
+                },
+              },
+              ast: 'ip(\n  "::ffff:192.168.0.1"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:3: undeclared reference to 'ip' (in container '')\n | ip('::ffff:192.168.0.1')\n | ..^",
+            },
+            {
+              original: {
+                name: "ip_to_string",
+                description: "Converting an IP address back to a string",
+                expr: "string(ip('192.168.0.1'))",
+                value: { stringValue: "192.168.0.1" },
+              },
+              ast: 'string(\n  ip(\n    "192.168.0.1"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:10: undeclared reference to 'ip' (in container '')\n | string(ip('192.168.0.1'))\n | .........^",
+            },
+            {
+              original: {
+                name: "ip_type",
+                description: "Check the type of the IP object",
+                expr: "type(ip('192.168.0.1')) == net.IP",
+                value: { boolValue: true },
+              },
+              ast: '_==_(\n  type(\n    ip(\n      "192.168.0.1"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  net^#*expr.Expr_IdentExpr#.IP^#*expr.Expr_SelectExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:8: undeclared reference to 'ip' (in container '')\n | type(ip('192.168.0.1')) == net.IP\n | .......^\nERROR: \u003cinput\u003e:1:28: undeclared reference to 'net' (in container '')\n | type(ip('192.168.0.1')) == net.IP\n | ...........................^",
+            },
+            {
+              original: {
+                name: "is_ip_cidr_compile_error",
+                description: "isIP should not accept a CIDR type",
+                expr: "isIP(cidr('192.168.0.0/24'))",
+                evalError: {
+                  errors: [
+                    {
+                      message:
+                        "found no matching overload for 'isIP' applied to '(net.CIDR)'",
+                    },
+                  ],
+                },
+              },
+              ast: 'isIP(\n  cidr(\n    "192.168.0.0/24"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:5: undeclared reference to 'isIP' (in container '')\n | isIP(cidr('192.168.0.0/24'))\n | ....^\nERROR: \u003cinput\u003e:1:10: undeclared reference to 'cidr' (in container '')\n | isIP(cidr('192.168.0.0/24'))\n | .........^",
+            },
+          ],
+        },
+        {
+          name: "ipv4",
+          tests: [
+            {
+              original: {
+                name: "ipv4_family",
+                expr: "ip('192.168.0.1').family()",
+                value: { int64Value: "4" },
+              },
+              ast: 'ip(\n  "192.168.0.1"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#.family()^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:3: undeclared reference to 'ip' (in container '')\n | ip('192.168.0.1').family()\n | ..^\nERROR: \u003cinput\u003e:1:25: undeclared reference to 'family' (in container '')\n | ip('192.168.0.1').family()\n | ........................^",
+            },
+            {
+              original: {
+                name: "ipv4_is_unspecified_true",
+                expr: "ip('0.0.0.0').isUnspecified()",
+                value: { boolValue: true },
+              },
+              ast: 'ip(\n  "0.0.0.0"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#.isUnspecified()^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:3: undeclared reference to 'ip' (in container '')\n | ip('0.0.0.0').isUnspecified()\n | ..^\nERROR: \u003cinput\u003e:1:28: undeclared reference to 'isUnspecified' (in container '')\n | ip('0.0.0.0').isUnspecified()\n | ...........................^",
+            },
+            {
+              original: {
+                name: "ipv4_is_unspecified_false",
+                expr: "ip('127.0.0.1').isUnspecified()",
+                value: { boolValue: false },
+              },
+              ast: 'ip(\n  "127.0.0.1"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#.isUnspecified()^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:3: undeclared reference to 'ip' (in container '')\n | ip('127.0.0.1').isUnspecified()\n | ..^\nERROR: \u003cinput\u003e:1:30: undeclared reference to 'isUnspecified' (in container '')\n | ip('127.0.0.1').isUnspecified()\n | .............................^",
+            },
+            {
+              original: {
+                name: "ipv4_is_loopback_true",
+                expr: "ip('127.0.0.1').isLoopback()",
+                value: { boolValue: true },
+              },
+              ast: 'ip(\n  "127.0.0.1"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#.isLoopback()^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:3: undeclared reference to 'ip' (in container '')\n | ip('127.0.0.1').isLoopback()\n | ..^\nERROR: \u003cinput\u003e:1:27: undeclared reference to 'isLoopback' (in container '')\n | ip('127.0.0.1').isLoopback()\n | ..........................^",
+            },
+            {
+              original: {
+                name: "ipv4_is_loopback_false",
+                expr: "ip('1.2.3.4').isLoopback()",
+                value: { boolValue: false },
+              },
+              ast: 'ip(\n  "1.2.3.4"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#.isLoopback()^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:3: undeclared reference to 'ip' (in container '')\n | ip('1.2.3.4').isLoopback()\n | ..^\nERROR: \u003cinput\u003e:1:25: undeclared reference to 'isLoopback' (in container '')\n | ip('1.2.3.4').isLoopback()\n | ........................^",
+            },
+            {
+              original: {
+                name: "ipv4_is_global_unicast_true",
+                expr: "ip('192.168.0.1').isGlobalUnicast()",
+                value: { boolValue: true },
+              },
+              ast: 'ip(\n  "192.168.0.1"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#.isGlobalUnicast()^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:3: undeclared reference to 'ip' (in container '')\n | ip('192.168.0.1').isGlobalUnicast()\n | ..^\nERROR: \u003cinput\u003e:1:34: undeclared reference to 'isGlobalUnicast' (in container '')\n | ip('192.168.0.1').isGlobalUnicast()\n | .................................^",
+            },
+            {
+              original: {
+                name: "ipv4_is_global_unicast_false",
+                expr: "ip('255.255.255.255').isGlobalUnicast()",
+                value: { boolValue: false },
+              },
+              ast: 'ip(\n  "255.255.255.255"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#.isGlobalUnicast()^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:3: undeclared reference to 'ip' (in container '')\n | ip('255.255.255.255').isGlobalUnicast()\n | ..^\nERROR: \u003cinput\u003e:1:38: undeclared reference to 'isGlobalUnicast' (in container '')\n | ip('255.255.255.255').isGlobalUnicast()\n | .....................................^",
+            },
+            {
+              original: {
+                name: "is_link_local_multicast_true",
+                expr: "ip('224.0.0.1').isLinkLocalMulticast()",
+                value: { boolValue: true },
+              },
+              ast: 'ip(\n  "224.0.0.1"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#.isLinkLocalMulticast()^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:3: undeclared reference to 'ip' (in container '')\n | ip('224.0.0.1').isLinkLocalMulticast()\n | ..^\nERROR: \u003cinput\u003e:1:37: undeclared reference to 'isLinkLocalMulticast' (in container '')\n | ip('224.0.0.1').isLinkLocalMulticast()\n | ....................................^",
+            },
+            {
+              original: {
+                name: "is_link_local_multicast_false",
+                expr: "ip('224.0.1.1').isLinkLocalMulticast()",
+                value: { boolValue: false },
+              },
+              ast: 'ip(\n  "224.0.1.1"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#.isLinkLocalMulticast()^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:3: undeclared reference to 'ip' (in container '')\n | ip('224.0.1.1').isLinkLocalMulticast()\n | ..^\nERROR: \u003cinput\u003e:1:37: undeclared reference to 'isLinkLocalMulticast' (in container '')\n | ip('224.0.1.1').isLinkLocalMulticast()\n | ....................................^",
+            },
+            {
+              original: {
+                name: "is_link_local_unicast_true",
+                expr: "ip('169.254.169.254').isLinkLocalUnicast()",
+                value: { boolValue: true },
+              },
+              ast: 'ip(\n  "169.254.169.254"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#.isLinkLocalUnicast()^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:3: undeclared reference to 'ip' (in container '')\n | ip('169.254.169.254').isLinkLocalUnicast()\n | ..^\nERROR: \u003cinput\u003e:1:41: undeclared reference to 'isLinkLocalUnicast' (in container '')\n | ip('169.254.169.254').isLinkLocalUnicast()\n | ........................................^",
+            },
+            {
+              original: {
+                name: "is_link_local_unicast_false",
+                expr: "ip('192.168.0.1').isLinkLocalUnicast()",
+                value: { boolValue: false },
+              },
+              ast: 'ip(\n  "192.168.0.1"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#.isLinkLocalUnicast()^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:3: undeclared reference to 'ip' (in container '')\n | ip('192.168.0.1').isLinkLocalUnicast()\n | ..^\nERROR: \u003cinput\u003e:1:37: undeclared reference to 'isLinkLocalUnicast' (in container '')\n | ip('192.168.0.1').isLinkLocalUnicast()\n | ....................................^",
+            },
+            {
+              original: {
+                name: "ipv4_equals",
+                expr: "ip('127.0.0.1') == ip('127.0.0.1')",
+                value: { boolValue: true },
+              },
+              ast: '_==_(\n  ip(\n    "127.0.0.1"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#,\n  ip(\n    "127.0.0.1"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:3: undeclared reference to 'ip' (in container '')\n | ip('127.0.0.1') == ip('127.0.0.1')\n | ..^\nERROR: \u003cinput\u003e:1:22: undeclared reference to 'ip' (in container '')\n | ip('127.0.0.1') == ip('127.0.0.1')\n | .....................^",
+            },
+            {
+              original: {
+                name: "ipv4_not_equals",
+                expr: "ip('127.0.0.1') == ip('10.0.0.1')",
+                value: { boolValue: false },
+              },
+              ast: '_==_(\n  ip(\n    "127.0.0.1"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#,\n  ip(\n    "10.0.0.1"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:3: undeclared reference to 'ip' (in container '')\n | ip('127.0.0.1') == ip('10.0.0.1')\n | ..^\nERROR: \u003cinput\u003e:1:22: undeclared reference to 'ip' (in container '')\n | ip('127.0.0.1') == ip('10.0.0.1')\n | .....................^",
+            },
+            {
+              original: {
+                name: "invalid_ipv4_equals_ipv6",
+                expr: "ip('::ffff:c0a8:1') == ip('192.168.0.1')",
+                evalError: {
+                  errors: [
+                    { message: "IPv4-mapped IPv6 address is not allowed" },
+                  ],
+                },
+              },
+              ast: '_==_(\n  ip(\n    "::ffff:c0a8:1"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#,\n  ip(\n    "192.168.0.1"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:3: undeclared reference to 'ip' (in container '')\n | ip('::ffff:c0a8:1') == ip('192.168.0.1')\n | ..^\nERROR: \u003cinput\u003e:1:26: undeclared reference to 'ip' (in container '')\n | ip('::ffff:c0a8:1') == ip('192.168.0.1')\n | .........................^",
+            },
+            {
+              original: {
+                name: "ipv4_not_equals_ipv6",
+                expr: "ip('192.168.0.1') == ip('2001:db8::1')",
+                value: { boolValue: false },
+              },
+              ast: '_==_(\n  ip(\n    "192.168.0.1"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#,\n  ip(\n    "2001:db8::1"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:3: undeclared reference to 'ip' (in container '')\n | ip('192.168.0.1') == ip('2001:db8::1')\n | ..^\nERROR: \u003cinput\u003e:1:24: undeclared reference to 'ip' (in container '')\n | ip('192.168.0.1') == ip('2001:db8::1')\n | .......................^",
+            },
+          ],
+        },
+        {
+          name: "ipv6",
+          tests: [
+            {
+              original: {
+                name: "family",
+                expr: "ip('2001:db8::68').family()",
+                value: { int64Value: "6" },
+              },
+              ast: 'ip(\n  "2001:db8::68"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#.family()^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:3: undeclared reference to 'ip' (in container '')\n | ip('2001:db8::68').family()\n | ..^\nERROR: \u003cinput\u003e:1:26: undeclared reference to 'family' (in container '')\n | ip('2001:db8::68').family()\n | .........................^",
+            },
+            {
+              original: {
+                name: "is_unspecified_true",
+                expr: "ip('::').isUnspecified()",
+                value: { boolValue: true },
+              },
+              ast: 'ip(\n  "::"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#.isUnspecified()^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:3: undeclared reference to 'ip' (in container '')\n | ip('::').isUnspecified()\n | ..^\nERROR: \u003cinput\u003e:1:23: undeclared reference to 'isUnspecified' (in container '')\n | ip('::').isUnspecified()\n | ......................^",
+            },
+            {
+              original: {
+                name: "is_loopback_true",
+                expr: "ip('::1').isLoopback()",
+                value: { boolValue: true },
+              },
+              ast: 'ip(\n  "::1"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#.isLoopback()^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:3: undeclared reference to 'ip' (in container '')\n | ip('::1').isLoopback()\n | ..^\nERROR: \u003cinput\u003e:1:21: undeclared reference to 'isLoopback' (in container '')\n | ip('::1').isLoopback()\n | ....................^",
+            },
+            {
+              original: {
+                name: "is_global_unicast_true",
+                expr: "ip('2001:db8::abcd').isGlobalUnicast()",
+                value: { boolValue: true },
+              },
+              ast: 'ip(\n  "2001:db8::abcd"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#.isGlobalUnicast()^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:3: undeclared reference to 'ip' (in container '')\n | ip('2001:db8::abcd').isGlobalUnicast()\n | ..^\nERROR: \u003cinput\u003e:1:37: undeclared reference to 'isGlobalUnicast' (in container '')\n | ip('2001:db8::abcd').isGlobalUnicast()\n | ....................................^",
+            },
+            {
+              original: {
+                name: "is_global_unicast_false",
+                expr: "ip('ff00::1').isGlobalUnicast()",
+                value: { boolValue: false },
+              },
+              ast: 'ip(\n  "ff00::1"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#.isGlobalUnicast()^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:3: undeclared reference to 'ip' (in container '')\n | ip('ff00::1').isGlobalUnicast()\n | ..^\nERROR: \u003cinput\u003e:1:30: undeclared reference to 'isGlobalUnicast' (in container '')\n | ip('ff00::1').isGlobalUnicast()\n | .............................^",
+            },
+            {
+              original: {
+                name: "is_link_local_multicast_true",
+                expr: "ip('ff02::1').isLinkLocalMulticast()",
+                value: { boolValue: true },
+              },
+              ast: 'ip(\n  "ff02::1"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#.isLinkLocalMulticast()^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:3: undeclared reference to 'ip' (in container '')\n | ip('ff02::1').isLinkLocalMulticast()\n | ..^\nERROR: \u003cinput\u003e:1:35: undeclared reference to 'isLinkLocalMulticast' (in container '')\n | ip('ff02::1').isLinkLocalMulticast()\n | ..................................^",
+            },
+            {
+              original: {
+                name: "is_link_local_multicast_false",
+                expr: "ip('fd00::1').isLinkLocalMulticast()",
+                value: { boolValue: false },
+              },
+              ast: 'ip(\n  "fd00::1"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#.isLinkLocalMulticast()^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:3: undeclared reference to 'ip' (in container '')\n | ip('fd00::1').isLinkLocalMulticast()\n | ..^\nERROR: \u003cinput\u003e:1:35: undeclared reference to 'isLinkLocalMulticast' (in container '')\n | ip('fd00::1').isLinkLocalMulticast()\n | ..................................^",
+            },
+            {
+              original: {
+                name: "is_link_local_unicast_true",
+                expr: "ip('fe80::1').isLinkLocalUnicast()",
+                value: { boolValue: true },
+              },
+              ast: 'ip(\n  "fe80::1"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#.isLinkLocalUnicast()^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:3: undeclared reference to 'ip' (in container '')\n | ip('fe80::1').isLinkLocalUnicast()\n | ..^\nERROR: \u003cinput\u003e:1:33: undeclared reference to 'isLinkLocalUnicast' (in container '')\n | ip('fe80::1').isLinkLocalUnicast()\n | ................................^",
+            },
+            {
+              original: {
+                name: "is_link_local_unicast_false",
+                expr: "ip('fd80::1').isLinkLocalUnicast()",
+                value: { boolValue: false },
+              },
+              ast: 'ip(\n  "fd80::1"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#.isLinkLocalUnicast()^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:3: undeclared reference to 'ip' (in container '')\n | ip('fd80::1').isLinkLocalUnicast()\n | ..^\nERROR: \u003cinput\u003e:1:33: undeclared reference to 'isLinkLocalUnicast' (in container '')\n | ip('fd80::1').isLinkLocalUnicast()\n | ................................^",
+            },
+            {
+              original: {
+                name: "ipv6_equals",
+                expr: "ip('2001:db8::1') == ip('2001:DB8::1')",
+                value: { boolValue: true },
+              },
+              ast: '_==_(\n  ip(\n    "2001:db8::1"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#,\n  ip(\n    "2001:DB8::1"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:3: undeclared reference to 'ip' (in container '')\n | ip('2001:db8::1') == ip('2001:DB8::1')\n | ..^\nERROR: \u003cinput\u003e:1:24: undeclared reference to 'ip' (in container '')\n | ip('2001:db8::1') == ip('2001:DB8::1')\n | .......................^",
+            },
+            {
+              original: {
+                name: "ipv6_not_equals",
+                expr: "ip('::') == ip('::ffff')",
+                value: { boolValue: false },
+              },
+              ast: '_==_(\n  ip(\n    "::"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#,\n  ip(\n    "::ffff"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:3: undeclared reference to 'ip' (in container '')\n | ip('::') == ip('::ffff')\n | ..^\nERROR: \u003cinput\u003e:1:15: undeclared reference to 'ip' (in container '')\n | ip('::') == ip('::ffff')\n | ..............^",
+            },
+          ],
+        },
+        {
+          name: "cidr",
+          tests: [
+            {
+              original: {
+                name: "parse_cidr_ipv4",
+                expr: "type(cidr('192.168.0.0/24')) == net.CIDR",
+                value: { boolValue: true },
+              },
+              ast: '_==_(\n  type(\n    cidr(\n      "192.168.0.0/24"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  net^#*expr.Expr_IdentExpr#.CIDR^#*expr.Expr_SelectExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:10: undeclared reference to 'cidr' (in container '')\n | type(cidr('192.168.0.0/24')) == net.CIDR\n | .........^\nERROR: \u003cinput\u003e:1:33: undeclared reference to 'net' (in container '')\n | type(cidr('192.168.0.0/24')) == net.CIDR\n | ................................^",
+            },
+            {
+              original: {
+                name: "parse_invalid_cidr_ipv4",
+                expr: "cidr('192.168.0.0/')",
+                evalError: {
+                  errors: [
+                    {
+                      message:
+                        "network address parse error during conversion from string",
+                    },
+                  ],
+                },
+              },
+              ast: 'cidr(\n  "192.168.0.0/"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:5: undeclared reference to 'cidr' (in container '')\n | cidr('192.168.0.0/')\n | ....^",
+            },
+            {
+              original: {
+                name: "parse_invalid_cidr_with_zone",
+                expr: "cidr('fe80::1%en0/24')",
+                evalError: {
+                  errors: [{ message: "CIDR with zone value is not allowed" }],
+                },
+              },
+              ast: 'cidr(\n  "fe80::1%en0/24"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:5: undeclared reference to 'cidr' (in container '')\n | cidr('fe80::1%en0/24')\n | ....^",
+            },
+            {
+              original: {
+                name: "parse_invalid_cidr_ipv4_in_ipv6",
+                expr: "cidr('::ffff:192.168.0.1/24')",
+                evalError: {
+                  errors: [
+                    { message: "IPv4-mapped IPv6 address is not allowed" },
+                  ],
+                },
+              },
+              ast: 'cidr(\n  "::ffff:192.168.0.1/24"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:5: undeclared reference to 'cidr' (in container '')\n | cidr('::ffff:192.168.0.1/24')\n | ....^",
+            },
+            {
+              original: {
+                name: "cidr_equals",
+                expr: "cidr('127.0.0.1/24') == cidr('127.0.0.1/24')",
+                value: { boolValue: true },
+              },
+              ast: '_==_(\n  cidr(\n    "127.0.0.1/24"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#,\n  cidr(\n    "127.0.0.1/24"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:5: undeclared reference to 'cidr' (in container '')\n | cidr('127.0.0.1/24') == cidr('127.0.0.1/24')\n | ....^\nERROR: \u003cinput\u003e:1:29: undeclared reference to 'cidr' (in container '')\n | cidr('127.0.0.1/24') == cidr('127.0.0.1/24')\n | ............................^",
+            },
+            {
+              original: {
+                name: "cidr_not_equals",
+                expr: "cidr('192.0.0.1/32') == cidr('10.0.0.1/8')",
+                value: { boolValue: false },
+              },
+              ast: '_==_(\n  cidr(\n    "192.0.0.1/32"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#,\n  cidr(\n    "10.0.0.1/8"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:5: undeclared reference to 'cidr' (in container '')\n | cidr('192.0.0.1/32') == cidr('10.0.0.1/8')\n | ....^\nERROR: \u003cinput\u003e:1:29: undeclared reference to 'cidr' (in container '')\n | cidr('192.0.0.1/32') == cidr('10.0.0.1/8')\n | ............................^",
+            },
+            {
+              original: {
+                name: "cidr_not_equals_ipv4_ipv6",
+                expr: "cidr('2001:db8::/32') == cidr('10.0.0.1/32')",
+                value: { boolValue: false },
+              },
+              ast: '_==_(\n  cidr(\n    "2001:db8::/32"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#,\n  cidr(\n    "10.0.0.1/32"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:5: undeclared reference to 'cidr' (in container '')\n | cidr('2001:db8::/32') == cidr('10.0.0.1/32')\n | ....^\nERROR: \u003cinput\u003e:1:30: undeclared reference to 'cidr' (in container '')\n | cidr('2001:db8::/32') == cidr('10.0.0.1/32')\n | .............................^",
+            },
+            {
+              original: {
+                name: "cidr_contains_ip_ipv4_object",
+                expr: "cidr('192.168.0.0/24').containsIP(ip('192.168.0.1'))",
+                value: { boolValue: true },
+              },
+              ast: 'cidr(\n  "192.168.0.0/24"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#.containsIP(\n  ip(\n    "192.168.0.1"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:5: undeclared reference to 'cidr' (in container '')\n | cidr('192.168.0.0/24').containsIP(ip('192.168.0.1'))\n | ....^\nERROR: \u003cinput\u003e:1:34: undeclared reference to 'containsIP' (in container '')\n | cidr('192.168.0.0/24').containsIP(ip('192.168.0.1'))\n | .................................^\nERROR: \u003cinput\u003e:1:37: undeclared reference to 'ip' (in container '')\n | cidr('192.168.0.0/24').containsIP(ip('192.168.0.1'))\n | ....................................^",
+            },
+            {
+              original: {
+                name: "cidr_does_not_contain_ip_ipv4_object",
+                expr: "cidr('192.168.0.0/24').containsIP(ip('192.168.1.1'))",
+                value: { boolValue: false },
+              },
+              ast: 'cidr(\n  "192.168.0.0/24"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#.containsIP(\n  ip(\n    "192.168.1.1"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:5: undeclared reference to 'cidr' (in container '')\n | cidr('192.168.0.0/24').containsIP(ip('192.168.1.1'))\n | ....^\nERROR: \u003cinput\u003e:1:34: undeclared reference to 'containsIP' (in container '')\n | cidr('192.168.0.0/24').containsIP(ip('192.168.1.1'))\n | .................................^\nERROR: \u003cinput\u003e:1:37: undeclared reference to 'ip' (in container '')\n | cidr('192.168.0.0/24').containsIP(ip('192.168.1.1'))\n | ....................................^",
+            },
+            {
+              original: {
+                name: "cidr_contains_ip_ipv4_string",
+                expr: "cidr('192.168.0.0/24').containsIP('192.168.0.1')",
+                value: { boolValue: true },
+              },
+              ast: 'cidr(\n  "192.168.0.0/24"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#.containsIP(\n  "192.168.0.1"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:5: undeclared reference to 'cidr' (in container '')\n | cidr('192.168.0.0/24').containsIP('192.168.0.1')\n | ....^\nERROR: \u003cinput\u003e:1:34: undeclared reference to 'containsIP' (in container '')\n | cidr('192.168.0.0/24').containsIP('192.168.0.1')\n | .................................^",
+            },
+            {
+              original: {
+                name: "cidr_does_not_contain_ip_ipv4_string",
+                expr: "cidr('192.168.0.0/24').containsIP('192.168.1.1')",
+                value: { boolValue: false },
+              },
+              ast: 'cidr(\n  "192.168.0.0/24"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#.containsIP(\n  "192.168.1.1"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:5: undeclared reference to 'cidr' (in container '')\n | cidr('192.168.0.0/24').containsIP('192.168.1.1')\n | ....^\nERROR: \u003cinput\u003e:1:34: undeclared reference to 'containsIP' (in container '')\n | cidr('192.168.0.0/24').containsIP('192.168.1.1')\n | .................................^",
+            },
+            {
+              original: {
+                name: "cidr_contains_cidr_ipv4_object",
+                expr: "cidr('192.168.0.0/24').containsCIDR(cidr('192.168.0.0/25'))",
+                value: { boolValue: true },
+              },
+              ast: 'cidr(\n  "192.168.0.0/24"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#.containsCIDR(\n  cidr(\n    "192.168.0.0/25"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:5: undeclared reference to 'cidr' (in container '')\n | cidr('192.168.0.0/24').containsCIDR(cidr('192.168.0.0/25'))\n | ....^\nERROR: \u003cinput\u003e:1:36: undeclared reference to 'containsCIDR' (in container '')\n | cidr('192.168.0.0/24').containsCIDR(cidr('192.168.0.0/25'))\n | ...................................^\nERROR: \u003cinput\u003e:1:41: undeclared reference to 'cidr' (in container '')\n | cidr('192.168.0.0/24').containsCIDR(cidr('192.168.0.0/25'))\n | ........................................^",
+            },
+            {
+              original: {
+                name: "cidr_contains_cidr_ipv4_object_32",
+                expr: "cidr('192.168.0.0/24').containsCIDR(cidr('192.168.0.1/32'))",
+                value: { boolValue: true },
+              },
+              ast: 'cidr(\n  "192.168.0.0/24"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#.containsCIDR(\n  cidr(\n    "192.168.0.1/32"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:5: undeclared reference to 'cidr' (in container '')\n | cidr('192.168.0.0/24').containsCIDR(cidr('192.168.0.1/32'))\n | ....^\nERROR: \u003cinput\u003e:1:36: undeclared reference to 'containsCIDR' (in container '')\n | cidr('192.168.0.0/24').containsCIDR(cidr('192.168.0.1/32'))\n | ...................................^\nERROR: \u003cinput\u003e:1:41: undeclared reference to 'cidr' (in container '')\n | cidr('192.168.0.0/24').containsCIDR(cidr('192.168.0.1/32'))\n | ........................................^",
+            },
+            {
+              original: {
+                name: "cidr_not_contains_cidr_ipv4_object",
+                expr: "cidr('192.168.0.0/24').containsCIDR(cidr('192.168.0.0/23'))",
+                value: { boolValue: false },
+              },
+              ast: 'cidr(\n  "192.168.0.0/24"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#.containsCIDR(\n  cidr(\n    "192.168.0.0/23"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:5: undeclared reference to 'cidr' (in container '')\n | cidr('192.168.0.0/24').containsCIDR(cidr('192.168.0.0/23'))\n | ....^\nERROR: \u003cinput\u003e:1:36: undeclared reference to 'containsCIDR' (in container '')\n | cidr('192.168.0.0/24').containsCIDR(cidr('192.168.0.0/23'))\n | ...................................^\nERROR: \u003cinput\u003e:1:41: undeclared reference to 'cidr' (in container '')\n | cidr('192.168.0.0/24').containsCIDR(cidr('192.168.0.0/23'))\n | ........................................^",
+            },
+            {
+              original: {
+                name: "cidr_contains_cidr_ipv4_string",
+                expr: "cidr('192.168.0.0/24').containsCIDR('192.168.0.0/25')",
+                value: { boolValue: true },
+              },
+              ast: 'cidr(\n  "192.168.0.0/24"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#.containsCIDR(\n  "192.168.0.0/25"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:5: undeclared reference to 'cidr' (in container '')\n | cidr('192.168.0.0/24').containsCIDR('192.168.0.0/25')\n | ....^\nERROR: \u003cinput\u003e:1:36: undeclared reference to 'containsCIDR' (in container '')\n | cidr('192.168.0.0/24').containsCIDR('192.168.0.0/25')\n | ...................................^",
+            },
+            {
+              original: {
+                name: "cidr_contains_cidr",
+                expr: "cidr('10.0.0.0/8').containsCIDR(cidr('10.0.0.0/8'))",
+                value: { boolValue: true },
+              },
+              ast: 'cidr(\n  "10.0.0.0/8"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#.containsCIDR(\n  cidr(\n    "10.0.0.0/8"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:5: undeclared reference to 'cidr' (in container '')\n | cidr('10.0.0.0/8').containsCIDR(cidr('10.0.0.0/8'))\n | ....^\nERROR: \u003cinput\u003e:1:32: undeclared reference to 'containsCIDR' (in container '')\n | cidr('10.0.0.0/8').containsCIDR(cidr('10.0.0.0/8'))\n | ...............................^\nERROR: \u003cinput\u003e:1:37: undeclared reference to 'cidr' (in container '')\n | cidr('10.0.0.0/8').containsCIDR(cidr('10.0.0.0/8'))\n | ....................................^",
+            },
+            {
+              original: {
+                name: "cidr_contains_cidr_ipv4_exact",
+                expr: "cidr('10.0.0.0/8').containsCIDR('10.0.0.0/8')",
+                value: { boolValue: true },
+              },
+              ast: 'cidr(\n  "10.0.0.0/8"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#.containsCIDR(\n  "10.0.0.0/8"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:5: undeclared reference to 'cidr' (in container '')\n | cidr('10.0.0.0/8').containsCIDR('10.0.0.0/8')\n | ....^\nERROR: \u003cinput\u003e:1:32: undeclared reference to 'containsCIDR' (in container '')\n | cidr('10.0.0.0/8').containsCIDR('10.0.0.0/8')\n | ...............................^",
+            },
+            {
+              original: {
+                name: "cidr_ipv6_not_contains_ip_ipv4_object",
+                expr: "cidr('2001:db8::/32').containsIP(ip('192.168.1.1'))",
+                value: { boolValue: false },
+              },
+              ast: 'cidr(\n  "2001:db8::/32"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#.containsIP(\n  ip(\n    "192.168.1.1"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:5: undeclared reference to 'cidr' (in container '')\n | cidr('2001:db8::/32').containsIP(ip('192.168.1.1'))\n | ....^\nERROR: \u003cinput\u003e:1:33: undeclared reference to 'containsIP' (in container '')\n | cidr('2001:db8::/32').containsIP(ip('192.168.1.1'))\n | ................................^\nERROR: \u003cinput\u003e:1:36: undeclared reference to 'ip' (in container '')\n | cidr('2001:db8::/32').containsIP(ip('192.168.1.1'))\n | ...................................^",
+            },
+            {
+              original: {
+                name: "cidr_ipv4_not_contains_ip_ipv6_object",
+                expr: "cidr('192.168.1.1/32').containsIP(ip('2001:db8::1'))",
+                value: { boolValue: false },
+              },
+              ast: 'cidr(\n  "192.168.1.1/32"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#.containsIP(\n  ip(\n    "2001:db8::1"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:5: undeclared reference to 'cidr' (in container '')\n | cidr('192.168.1.1/32').containsIP(ip('2001:db8::1'))\n | ....^\nERROR: \u003cinput\u003e:1:34: undeclared reference to 'containsIP' (in container '')\n | cidr('192.168.1.1/32').containsIP(ip('2001:db8::1'))\n | .................................^\nERROR: \u003cinput\u003e:1:37: undeclared reference to 'ip' (in container '')\n | cidr('192.168.1.1/32').containsIP(ip('2001:db8::1'))\n | ....................................^",
+            },
+            {
+              original: {
+                name: "cidr_get_ip_ipv4",
+                expr: "cidr('192.168.0.0/24').ip() == ip('192.168.0.0')",
+                value: { boolValue: true },
+              },
+              ast: '_==_(\n  cidr(\n    "192.168.0.0/24"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#.ip()^#*expr.Expr_CallExpr#,\n  ip(\n    "192.168.0.0"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:5: undeclared reference to 'cidr' (in container '')\n | cidr('192.168.0.0/24').ip() == ip('192.168.0.0')\n | ....^\nERROR: \u003cinput\u003e:1:26: undeclared reference to 'ip' (in container '')\n | cidr('192.168.0.0/24').ip() == ip('192.168.0.0')\n | .........................^\nERROR: \u003cinput\u003e:1:34: undeclared reference to 'ip' (in container '')\n | cidr('192.168.0.0/24').ip() == ip('192.168.0.0')\n | .................................^",
+            },
+            {
+              original: {
+                name: "cidr_masked_ipv4",
+                expr: "cidr('192.168.0.1/24').masked() == cidr('192.168.0.0/24')",
+                value: { boolValue: true },
+              },
+              ast: '_==_(\n  cidr(\n    "192.168.0.1/24"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#.masked()^#*expr.Expr_CallExpr#,\n  cidr(\n    "192.168.0.0/24"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:5: undeclared reference to 'cidr' (in container '')\n | cidr('192.168.0.1/24').masked() == cidr('192.168.0.0/24')\n | ....^\nERROR: \u003cinput\u003e:1:30: undeclared reference to 'masked' (in container '')\n | cidr('192.168.0.1/24').masked() == cidr('192.168.0.0/24')\n | .............................^\nERROR: \u003cinput\u003e:1:40: undeclared reference to 'cidr' (in container '')\n | cidr('192.168.0.1/24').masked() == cidr('192.168.0.0/24')\n | .......................................^",
+            },
+            {
+              original: {
+                name: "cidr_prefix_length_ipv4",
+                expr: "cidr('192.168.0.0/24').prefixLength()",
+                value: { int64Value: "24" },
+              },
+              ast: 'cidr(\n  "192.168.0.0/24"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#.prefixLength()^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:5: undeclared reference to 'cidr' (in container '')\n | cidr('192.168.0.0/24').prefixLength()\n | ....^\nERROR: \u003cinput\u003e:1:36: undeclared reference to 'prefixLength' (in container '')\n | cidr('192.168.0.0/24').prefixLength()\n | ...................................^",
+            },
+            {
+              original: {
+                name: "parse_cidr_ipv6",
+                expr: "string(cidr('2001:db8::/32'))",
+                value: { stringValue: "2001:db8::/32" },
+              },
+              ast: 'string(\n  cidr(\n    "2001:db8::/32"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:12: undeclared reference to 'cidr' (in container '')\n | string(cidr('2001:db8::/32'))\n | ...........^",
+            },
+            {
+              original: {
+                name: "cidr_contains_ip_ipv6_object",
+                expr: "cidr('2001:db8::/32').containsIP(ip('2001:db8::1'))",
+                value: { boolValue: true },
+              },
+              ast: 'cidr(\n  "2001:db8::/32"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#.containsIP(\n  ip(\n    "2001:db8::1"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:5: undeclared reference to 'cidr' (in container '')\n | cidr('2001:db8::/32').containsIP(ip('2001:db8::1'))\n | ....^\nERROR: \u003cinput\u003e:1:33: undeclared reference to 'containsIP' (in container '')\n | cidr('2001:db8::/32').containsIP(ip('2001:db8::1'))\n | ................................^\nERROR: \u003cinput\u003e:1:36: undeclared reference to 'ip' (in container '')\n | cidr('2001:db8::/32').containsIP(ip('2001:db8::1'))\n | ...................................^",
+            },
+            {
+              original: {
+                name: "cidr_contains_cidr_ipv6_object",
+                expr: "cidr('2001:db8::/32').containsCIDR(cidr('2001:db8::/33'))",
+                value: { boolValue: true },
+              },
+              ast: 'cidr(\n  "2001:db8::/32"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#.containsCIDR(\n  cidr(\n    "2001:db8::/33"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:5: undeclared reference to 'cidr' (in container '')\n | cidr('2001:db8::/32').containsCIDR(cidr('2001:db8::/33'))\n | ....^\nERROR: \u003cinput\u003e:1:35: undeclared reference to 'containsCIDR' (in container '')\n | cidr('2001:db8::/32').containsCIDR(cidr('2001:db8::/33'))\n | ..................................^\nERROR: \u003cinput\u003e:1:40: undeclared reference to 'cidr' (in container '')\n | cidr('2001:db8::/32').containsCIDR(cidr('2001:db8::/33'))\n | .......................................^",
+            },
+            {
+              original: {
+                name: "cidr_get_ip_ipv6",
+                expr: "cidr('2001:db8::/32').ip() == ip('2001:db8::')",
+                value: { boolValue: true },
+              },
+              ast: '_==_(\n  cidr(\n    "2001:db8::/32"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#.ip()^#*expr.Expr_CallExpr#,\n  ip(\n    "2001:db8::"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:5: undeclared reference to 'cidr' (in container '')\n | cidr('2001:db8::/32').ip() == ip('2001:db8::')\n | ....^\nERROR: \u003cinput\u003e:1:25: undeclared reference to 'ip' (in container '')\n | cidr('2001:db8::/32').ip() == ip('2001:db8::')\n | ........................^\nERROR: \u003cinput\u003e:1:33: undeclared reference to 'ip' (in container '')\n | cidr('2001:db8::/32').ip() == ip('2001:db8::')\n | ................................^",
+            },
+            {
+              original: {
+                name: "cidr_prefix_length_ipv6",
+                expr: "cidr('2001:db8::/32').prefixLength()",
+                value: { int64Value: "32" },
+              },
+              ast: 'cidr(\n  "2001:db8::/32"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#.prefixLength()^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:5: undeclared reference to 'cidr' (in container '')\n | cidr('2001:db8::/32').prefixLength()\n | ....^\nERROR: \u003cinput\u003e:1:35: undeclared reference to 'prefixLength' (in container '')\n | cidr('2001:db8::/32').prefixLength()\n | ..................................^",
+            },
+            {
+              original: {
+                name: "cidr_to_string",
+                description: "Converting a CIDR back to a string",
+                expr: "string(cidr('192.168.0.0/24'))",
+                value: { stringValue: "192.168.0.0/24" },
+              },
+              ast: 'string(\n  cidr(\n    "192.168.0.0/24"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:12: undeclared reference to 'cidr' (in container '')\n | string(cidr('192.168.0.0/24'))\n | ...........^",
+            },
+            {
+              original: {
+                name: "cidr_type",
+                description: "Check the type of the CIDR object",
+                expr: "type(cidr('192.168.0.0/24')) == net.CIDR",
+                value: { boolValue: true },
+              },
+              ast: '_==_(\n  type(\n    cidr(\n      "192.168.0.0/24"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  net^#*expr.Expr_IdentExpr#.CIDR^#*expr.Expr_SelectExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:10: undeclared reference to 'cidr' (in container '')\n | type(cidr('192.168.0.0/24')) == net.CIDR\n | .........^\nERROR: \u003cinput\u003e:1:33: undeclared reference to 'net' (in container '')\n | type(cidr('192.168.0.0/24')) == net.CIDR\n | ................................^",
+            },
+          ],
+        },
       ],
     },
     {
@@ -19530,6 +21670,72 @@ export const tests: SerializedIncrementalTestSuite = {
             },
             {
               original: {
+                name: "optional_eq_int_double",
+                expr: "optional.of(1) == optional.of(dyn(1.0))",
+                value: { boolValue: true },
+              },
+              ast: "_==_(\n  optional^#*expr.Expr_IdentExpr#.of(\n    1^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#,\n  optional^#*expr.Expr_IdentExpr#.of(\n    dyn(\n      1^#*expr.Constant_DoubleValue#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  optional.of(\n    1~int\n  )~optional_type(int)^optional_of,\n  optional.of(\n    dyn(\n      1~double\n    )~dyn^to_dyn\n  )~optional_type(dyn)^optional_of\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "optional_eq_int_uint",
+                expr: "optional.of(1) == optional.of(dyn(1u))",
+                value: { boolValue: true },
+              },
+              ast: "_==_(\n  optional^#*expr.Expr_IdentExpr#.of(\n    1^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#,\n  optional^#*expr.Expr_IdentExpr#.of(\n    dyn(\n      1u^#*expr.Constant_Uint64Value#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  optional.of(\n    1~int\n  )~optional_type(int)^optional_of,\n  optional.of(\n    dyn(\n      1u~uint\n    )~dyn^to_dyn\n  )~optional_type(dyn)^optional_of\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "optional_eq_neg_zero_pos_zero",
+                expr: "optional.of(-0.0) == optional.of(0.0)",
+                value: { boolValue: true },
+              },
+              ast: "_==_(\n  optional^#*expr.Expr_IdentExpr#.of(\n    -0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#,\n  optional^#*expr.Expr_IdentExpr#.of(\n    0^#*expr.Constant_DoubleValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  optional.of(\n    -0~double\n  )~optional_type(double)^optional_of,\n  optional.of(\n    0~double\n  )~optional_type(double)^optional_of\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "optional_eq_nan_nan",
+                expr: "optional.of(0.0/0.0) == optional.of(0.0/0.0)",
+                value: { boolValue: false },
+              },
+              ast: "_==_(\n  optional^#*expr.Expr_IdentExpr#.of(\n    _/_(\n      0^#*expr.Constant_DoubleValue#,\n      0^#*expr.Constant_DoubleValue#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  optional^#*expr.Expr_IdentExpr#.of(\n    _/_(\n      0^#*expr.Constant_DoubleValue#,\n      0^#*expr.Constant_DoubleValue#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  optional.of(\n    _/_(\n      0~double,\n      0~double\n    )~double^divide_double\n  )~optional_type(double)^optional_of,\n  optional.of(\n    _/_(\n      0~double,\n      0~double\n    )~double^divide_double\n  )~optional_type(double)^optional_of\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "optional_ne_nan_nan",
+                expr: "optional.of(0.0/0.0) != optional.of(0.0/0.0)",
+                value: { boolValue: true },
+              },
+              ast: "_!=_(\n  optional^#*expr.Expr_IdentExpr#.of(\n    _/_(\n      0^#*expr.Constant_DoubleValue#,\n      0^#*expr.Constant_DoubleValue#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  optional^#*expr.Expr_IdentExpr#.of(\n    _/_(\n      0^#*expr.Constant_DoubleValue#,\n      0^#*expr.Constant_DoubleValue#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_!=_(\n  optional.of(\n    _/_(\n      0~double,\n      0~double\n    )~double^divide_double\n  )~optional_type(double)^optional_of,\n  optional.of(\n    _/_(\n      0~double,\n      0~double\n    )~double^divide_double\n  )~optional_type(double)^optional_of\n)~bool^not_equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "optional_eq_list_int_double",
+                expr: "optional.of([1]) == optional.of([dyn(1.0)])",
+                value: { boolValue: true },
+              },
+              ast: "_==_(\n  optional^#*expr.Expr_IdentExpr#.of(\n    [\n      1^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#,\n  optional^#*expr.Expr_IdentExpr#.of(\n    [\n      dyn(\n        1^#*expr.Constant_DoubleValue#\n      )^#*expr.Expr_CallExpr#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  optional.of(\n    [\n      1~int\n    ]~list(int)\n  )~optional_type(list(int))^optional_of,\n  optional.of(\n    [\n      dyn(\n        1~double\n      )~dyn^to_dyn\n    ]~list(dyn)\n  )~optional_type(list(dyn))^optional_of\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
                 name: "map_optional_has",
                 expr: "has({'foo': optional.none()}.foo)",
                 value: { boolValue: true },
@@ -19552,12 +21758,246 @@ export const tests: SerializedIncrementalTestSuite = {
             },
             {
               original: {
+                name: "map_optional_of_select_has",
+                expr: "has({'foo': optional.of({'bar': 1})}.foo.bar)",
+                value: { boolValue: true },
+              },
+              ast: '{\n  "foo"^#*expr.Constant_StringValue#:optional^#*expr.Expr_IdentExpr#.of(\n    {\n      "bar"^#*expr.Constant_StringValue#:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  )^#*expr.Expr_CallExpr#^#*expr.Expr_CreateStruct_Entry#\n}^#*expr.Expr_StructExpr#.foo^#*expr.Expr_SelectExpr#.bar~test-only~^#*expr.Expr_SelectExpr#',
+              checkedAst:
+                '{\n  "foo"~string:optional.of(\n    {\n      "bar"~string:1~int\n    }~map(string, int)\n  )~optional_type(map(string, int))^optional_of\n}~map(string, optional_type(map(string, int))).foo~optional_type(map(string, int)).bar~test-only~~bool',
+              type: "bool",
+            },
+            {
+              original: {
                 name: "map_optional_entry_has",
                 expr: "has({?'foo': optional.none()}.foo)",
                 value: { boolValue: false },
               },
               error:
                 "ERROR: map_optional_entry_has:1:6: unsupported syntax '?'\n | has({?'foo': optional.none()}.foo)\n | .....^",
+            },
+            {
+              original: {
+                name: "map_optional_none_select",
+                expr: "{'a': optional.none()}.a.b == optional.none()",
+                value: { boolValue: true },
+              },
+              ast: '_==_(\n  {\n    "a"^#*expr.Constant_StringValue#:optional^#*expr.Expr_IdentExpr#.none()^#*expr.Expr_CallExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#.a^#*expr.Expr_SelectExpr#.b^#*expr.Expr_SelectExpr#,\n  optional^#*expr.Expr_IdentExpr#.none()^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '_==_(\n  {\n    "a"~string:optional.none()~optional_type(dyn)^optional_none\n  }~map(string, optional_type(dyn)).a~optional_type(dyn).b~optional_type(dyn),\n  optional.none()~optional_type(dyn)^optional_none\n)~bool^equals',
+              type: "bool",
+            },
+            {
+              original: {
+                name: "map_optional_of_select",
+                expr: "{'a': optional.of({'b': 1})}.a.b == optional.of(1)",
+                value: { boolValue: true },
+              },
+              ast: '_==_(\n  {\n    "a"^#*expr.Constant_StringValue#:optional^#*expr.Expr_IdentExpr#.of(\n      {\n        "b"^#*expr.Constant_StringValue#:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n      }^#*expr.Expr_StructExpr#\n    )^#*expr.Expr_CallExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#.a^#*expr.Expr_SelectExpr#.b^#*expr.Expr_SelectExpr#,\n  optional^#*expr.Expr_IdentExpr#.of(\n    1^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '_==_(\n  {\n    "a"~string:optional.of(\n      {\n        "b"~string:1~int\n      }~map(string, int)\n    )~optional_type(map(string, int))^optional_of\n  }~map(string, optional_type(map(string, int))).a~optional_type(map(string, int)).b~optional_type(int),\n  optional.of(\n    1~int\n  )~optional_type(int)^optional_of\n)~bool^equals',
+              type: "bool",
+            },
+            {
+              original: {
+                name: "map_optional_none_optselect",
+                expr: "{'a': optional.none()}.?a == optional.of(optional.none())",
+                value: { boolValue: true },
+              },
+              error:
+                "ERROR: map_optional_none_optselect:1:23: unsupported syntax '.?'\n | {'a': optional.none()}.?a == optional.of(optional.none())\n | ......................^",
+            },
+            {
+              original: {
+                name: "map_optional_of_optselect",
+                expr: "{'a': optional.of(1)}.?a == optional.of(optional.of(1))",
+                value: { boolValue: true },
+              },
+              error:
+                "ERROR: map_optional_of_optselect:1:22: unsupported syntax '.?'\n | {'a': optional.of(1)}.?a == optional.of(optional.of(1))\n | .....................^",
+            },
+            {
+              original: {
+                name: "optional_map_optional_none_optselect",
+                expr: "optional.of({'a': optional.none()}).?a == optional.of(optional.none())",
+                value: { boolValue: true },
+              },
+              error:
+                "ERROR: optional_map_optional_none_optselect:1:36: unsupported syntax '.?'\n | optional.of({'a': optional.none()}).?a == optional.of(optional.none())\n | ...................................^",
+            },
+            {
+              original: {
+                name: "optional_map_optional_of_optselect",
+                expr: "optional.of({'a': optional.of(1)}).?a == optional.of(optional.of(1))",
+                value: { boolValue: true },
+              },
+              error:
+                "ERROR: optional_map_optional_of_optselect:1:35: unsupported syntax '.?'\n | optional.of({'a': optional.of(1)}).?a == optional.of(optional.of(1))\n | ..................................^",
+            },
+            {
+              original: {
+                name: "optional_map_optional_none_select",
+                expr: "optional.of({'a': optional.none()}).a == optional.of(optional.none())",
+                value: { boolValue: true },
+              },
+              ast: '_==_(\n  optional^#*expr.Expr_IdentExpr#.of(\n    {\n      "a"^#*expr.Constant_StringValue#:optional^#*expr.Expr_IdentExpr#.none()^#*expr.Expr_CallExpr#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  )^#*expr.Expr_CallExpr#.a^#*expr.Expr_SelectExpr#,\n  optional^#*expr.Expr_IdentExpr#.of(\n    optional^#*expr.Expr_IdentExpr#.none()^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '_==_(\n  optional.of(\n    {\n      "a"~string:optional.none()~optional_type(dyn)^optional_none\n    }~map(string, optional_type(dyn))\n  )~optional_type(map(string, optional_type(dyn)))^optional_of.a~optional_type(optional_type(dyn)),\n  optional.of(\n    optional.none()~optional_type(dyn)^optional_none\n  )~optional_type(optional_type(dyn))^optional_of\n)~bool^equals',
+              type: "bool",
+            },
+            {
+              original: {
+                name: "optional_map_optional_of_select",
+                expr: "optional.of({'a': optional.of(1)}).a == optional.of(optional.of(1))",
+                value: { boolValue: true },
+              },
+              ast: '_==_(\n  optional^#*expr.Expr_IdentExpr#.of(\n    {\n      "a"^#*expr.Constant_StringValue#:optional^#*expr.Expr_IdentExpr#.of(\n        1^#*expr.Constant_Int64Value#\n      )^#*expr.Expr_CallExpr#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  )^#*expr.Expr_CallExpr#.a^#*expr.Expr_SelectExpr#,\n  optional^#*expr.Expr_IdentExpr#.of(\n    optional^#*expr.Expr_IdentExpr#.of(\n      1^#*expr.Constant_Int64Value#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '_==_(\n  optional.of(\n    {\n      "a"~string:optional.of(\n        1~int\n      )~optional_type(int)^optional_of\n    }~map(string, optional_type(int))\n  )~optional_type(map(string, optional_type(int)))^optional_of.a~optional_type(optional_type(int)),\n  optional.of(\n    optional.of(\n      1~int\n    )~optional_type(int)^optional_of\n  )~optional_type(optional_type(int))^optional_of\n)~bool^equals',
+              type: "bool",
+            },
+            {
+              original: {
+                name: "map_optional_none_optindex",
+                expr: "{'a': optional.none()}[?'a'] == optional.of(optional.none())",
+                value: { boolValue: true },
+              },
+              error:
+                "ERROR: map_optional_none_optindex:1:23: unsupported syntax '[?'\n | {'a': optional.none()}[?'a'] == optional.of(optional.none())\n | ......................^",
+            },
+            {
+              original: {
+                name: "map_optional_of_optindex",
+                expr: "{'a': optional.of(1)}[?'a'] == optional.of(optional.of(1))",
+                value: { boolValue: true },
+              },
+              error:
+                "ERROR: map_optional_of_optindex:1:22: unsupported syntax '[?'\n | {'a': optional.of(1)}[?'a'] == optional.of(optional.of(1))\n | .....................^",
+            },
+            {
+              original: {
+                name: "optional_map_optional_none_optindex",
+                expr: "optional.of({'a': optional.none()})[?'a'] == optional.of(optional.none())",
+                value: { boolValue: true },
+              },
+              error:
+                "ERROR: optional_map_optional_none_optindex:1:36: unsupported syntax '[?'\n | optional.of({'a': optional.none()})[?'a'] == optional.of(optional.none())\n | ...................................^",
+            },
+            {
+              original: {
+                name: "optional_map_optional_of_optindex",
+                expr: "optional.of({'a': optional.of(1)})[?'a'] == optional.of(optional.of(1))",
+                value: { boolValue: true },
+              },
+              error:
+                "ERROR: optional_map_optional_of_optindex:1:35: unsupported syntax '[?'\n | optional.of({'a': optional.of(1)})[?'a'] == optional.of(optional.of(1))\n | ..................................^",
+            },
+            {
+              original: {
+                name: "optional_map_optional_none_index",
+                expr: "optional.of({'a': optional.none()})['a'] == optional.of(optional.none())",
+                value: { boolValue: true },
+              },
+              ast: '_==_(\n  _[_](\n    optional^#*expr.Expr_IdentExpr#.of(\n      {\n        "a"^#*expr.Constant_StringValue#:optional^#*expr.Expr_IdentExpr#.none()^#*expr.Expr_CallExpr#^#*expr.Expr_CreateStruct_Entry#\n      }^#*expr.Expr_StructExpr#\n    )^#*expr.Expr_CallExpr#,\n    "a"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#,\n  optional^#*expr.Expr_IdentExpr#.of(\n    optional^#*expr.Expr_IdentExpr#.none()^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '_==_(\n  _[_](\n    optional.of(\n      {\n        "a"~string:optional.none()~optional_type(dyn)^optional_none\n      }~map(string, optional_type(dyn))\n    )~optional_type(map(string, optional_type(dyn)))^optional_of,\n    "a"~string\n  )~optional_type(optional_type(dyn))^optional_map_index_value,\n  optional.of(\n    optional.none()~optional_type(dyn)^optional_none\n  )~optional_type(optional_type(dyn))^optional_of\n)~bool^equals',
+              type: "bool",
+            },
+            {
+              original: {
+                name: "optional_map_optional_of_index",
+                expr: "optional.of({'a': optional.of(1)})['a'] == optional.of(optional.of(1))",
+                value: { boolValue: true },
+              },
+              ast: '_==_(\n  _[_](\n    optional^#*expr.Expr_IdentExpr#.of(\n      {\n        "a"^#*expr.Constant_StringValue#:optional^#*expr.Expr_IdentExpr#.of(\n          1^#*expr.Constant_Int64Value#\n        )^#*expr.Expr_CallExpr#^#*expr.Expr_CreateStruct_Entry#\n      }^#*expr.Expr_StructExpr#\n    )^#*expr.Expr_CallExpr#,\n    "a"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#,\n  optional^#*expr.Expr_IdentExpr#.of(\n    optional^#*expr.Expr_IdentExpr#.of(\n      1^#*expr.Constant_Int64Value#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '_==_(\n  _[_](\n    optional.of(\n      {\n        "a"~string:optional.of(\n          1~int\n        )~optional_type(int)^optional_of\n      }~map(string, optional_type(int))\n    )~optional_type(map(string, optional_type(int)))^optional_of,\n    "a"~string\n  )~optional_type(optional_type(int))^optional_map_index_value,\n  optional.of(\n    optional.of(\n      1~int\n    )~optional_type(int)^optional_of\n  )~optional_type(optional_type(int))^optional_of\n)~bool^equals',
+              type: "bool",
+            },
+            {
+              original: {
+                name: "list_optional_none_optindex",
+                expr: "[optional.none()][?0] == optional.of(optional.none())",
+                value: { boolValue: true },
+              },
+              error:
+                "ERROR: list_optional_none_optindex:1:18: unsupported syntax '[?'\n | [optional.none()][?0] == optional.of(optional.none())\n | .................^",
+            },
+            {
+              original: {
+                name: "list_optional_of_optindex",
+                expr: "[optional.of(1)][?0] == optional.of(optional.of(1))",
+                value: { boolValue: true },
+              },
+              error:
+                "ERROR: list_optional_of_optindex:1:17: unsupported syntax '[?'\n | [optional.of(1)][?0] == optional.of(optional.of(1))\n | ................^",
+            },
+            {
+              original: {
+                name: "optional_list_optional_none_optindex",
+                expr: "optional.of([optional.none()])[?0] == optional.of(optional.none())",
+                value: { boolValue: true },
+              },
+              error:
+                "ERROR: optional_list_optional_none_optindex:1:31: unsupported syntax '[?'\n | optional.of([optional.none()])[?0] == optional.of(optional.none())\n | ..............................^",
+            },
+            {
+              original: {
+                name: "optional_list_optional_of_optindex",
+                expr: "optional.of([optional.of(1)])[?0] == optional.of(optional.of(1))",
+                value: { boolValue: true },
+              },
+              error:
+                "ERROR: optional_list_optional_of_optindex:1:30: unsupported syntax '[?'\n | optional.of([optional.of(1)])[?0] == optional.of(optional.of(1))\n | .............................^",
+            },
+            {
+              original: {
+                name: "optional_list_optional_none_index",
+                expr: "optional.of([optional.none()])[0] == optional.of(optional.none())",
+                value: { boolValue: true },
+              },
+              ast: "_==_(\n  _[_](\n    optional^#*expr.Expr_IdentExpr#.of(\n      [\n        optional^#*expr.Expr_IdentExpr#.none()^#*expr.Expr_CallExpr#\n      ]^#*expr.Expr_ListExpr#\n    )^#*expr.Expr_CallExpr#,\n    0^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#,\n  optional^#*expr.Expr_IdentExpr#.of(\n    optional^#*expr.Expr_IdentExpr#.none()^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  _[_](\n    optional.of(\n      [\n        optional.none()~optional_type(dyn)^optional_none\n      ]~list(optional_type(dyn))\n    )~optional_type(list(optional_type(dyn)))^optional_of,\n    0~int\n  )~optional_type(optional_type(dyn))^optional_list_index_int,\n  optional.of(\n    optional.none()~optional_type(dyn)^optional_none\n  )~optional_type(optional_type(dyn))^optional_of\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "optional_list_optional_of_index",
+                expr: "optional.of([optional.of(1)])[0] == optional.of(optional.of(1))",
+                value: { boolValue: true },
+              },
+              ast: "_==_(\n  _[_](\n    optional^#*expr.Expr_IdentExpr#.of(\n      [\n        optional^#*expr.Expr_IdentExpr#.of(\n          1^#*expr.Constant_Int64Value#\n        )^#*expr.Expr_CallExpr#\n      ]^#*expr.Expr_ListExpr#\n    )^#*expr.Expr_CallExpr#,\n    0^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#,\n  optional^#*expr.Expr_IdentExpr#.of(\n    optional^#*expr.Expr_IdentExpr#.of(\n      1^#*expr.Constant_Int64Value#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  _[_](\n    optional.of(\n      [\n        optional.of(\n          1~int\n        )~optional_type(int)^optional_of\n      ]~list(optional_type(int))\n    )~optional_type(list(optional_type(int)))^optional_of,\n    0~int\n  )~optional_type(optional_type(int))^optional_list_index_int,\n  optional.of(\n    optional.of(\n      1~int\n    )~optional_type(int)^optional_of\n  )~optional_type(optional_type(int))^optional_of\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "map_optional_entry_nested_none",
+                expr: "{?'a': {'a': optional.none()}.?a}.a == optional.none()",
+                value: { boolValue: true },
+              },
+              error:
+                "ERROR: map_optional_entry_nested_none:1:2: unsupported syntax '?'\n | {?'a': {'a': optional.none()}.?a}.a == optional.none()\n | .^",
+            },
+            {
+              original: {
+                name: "list_optional_element_nested_none",
+                expr: "[?{'a': optional.none()}.?a] == [optional.none()]",
+                value: { boolValue: true },
+              },
+              error:
+                "ERROR: list_optional_element_nested_none:1:2: unsupported syntax '?'\n | [?{'a': optional.none()}.?a] == [optional.none()]\n | .^\nERROR: list_optional_element_nested_none:1:25: unsupported syntax '.?'\n | [?{'a': optional.none()}.?a] == [optional.none()]\n | ........................^",
+            },
+            {
+              original: {
+                name: "list_optional_elements_nested",
+                expr: "[?optional.of(optional.none()), ?optional.none(), ?optional.of(optional.of(1))] == [optional.none(), optional.of(1)]",
+                value: { boolValue: true },
+              },
+              error:
+                "ERROR: list_optional_elements_nested:1:2: unsupported syntax '?'\n | [?optional.of(optional.none()), ?optional.none(), ?optional.of(optional.of(1))] == [optional.none(), optional.of(1)]\n | .^\nERROR: list_optional_elements_nested:1:33: unsupported syntax '?'\n | [?optional.of(optional.none()), ?optional.none(), ?optional.of(optional.of(1))] == [optional.none(), optional.of(1)]\n | ................................^\nERROR: list_optional_elements_nested:1:51: unsupported syntax '?'\n | [?optional.of(optional.none()), ?optional.none(), ?optional.of(optional.of(1))] == [optional.none(), optional.of(1)]\n | ..................................................^",
             },
           ],
         },
@@ -23213,12 +25653,12 @@ export const tests: SerializedIncrementalTestSuite = {
               original: {
                 name: "repeated_enum",
                 expr: "TestAllTypes{}.repeated_nested_enum",
-                container: "cel.expr.conformance.proto3",
+                container: "cel.expr.conformance.proto2",
                 value: { listValue: {} },
               },
               ast: "TestAllTypes{}^#*expr.Expr_StructExpr#.repeated_nested_enum^#*expr.Expr_SelectExpr#",
               checkedAst:
-                "cel.expr.conformance.proto3.TestAllTypes{}~cel.expr.conformance.proto3.TestAllTypes^cel.expr.conformance.proto3.TestAllTypes.repeated_nested_enum~list(int)",
+                "cel.expr.conformance.proto2.TestAllTypes{}~cel.expr.conformance.proto2.TestAllTypes^cel.expr.conformance.proto2.TestAllTypes.repeated_nested_enum~list(int)",
               type: "list(int)",
             },
             {
@@ -23613,6 +26053,126 @@ export const tests: SerializedIncrementalTestSuite = {
               ast: "_==_(\n  TestAllTypes{\n    single_timestamp:null^#*expr.Constant_NullValue#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#,\n  TestAllTypes{}^#*expr.Expr_StructExpr#\n)^#*expr.Expr_CallExpr#",
               checkedAst:
                 "_==_(\n  cel.expr.conformance.proto2.TestAllTypes{\n    single_timestamp:null~null\n  }~cel.expr.conformance.proto2.TestAllTypes^cel.expr.conformance.proto2.TestAllTypes,\n  cel.expr.conformance.proto2.TestAllTypes{}~cel.expr.conformance.proto2.TestAllTypes^cel.expr.conformance.proto2.TestAllTypes\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "repeated_field_timestamp_null_pruned",
+                expr: "TestAllTypes{repeated_timestamp: [timestamp(1), null]}.repeated_timestamp == [timestamp(1)]",
+                container: "cel.expr.conformance.proto2",
+                value: { boolValue: true },
+              },
+              ast: "_==_(\n  TestAllTypes{\n    repeated_timestamp:[\n      timestamp(\n        1^#*expr.Constant_Int64Value#\n      )^#*expr.Expr_CallExpr#,\n      null^#*expr.Constant_NullValue#\n    ]^#*expr.Expr_ListExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#.repeated_timestamp^#*expr.Expr_SelectExpr#,\n  [\n    timestamp(\n      1^#*expr.Constant_Int64Value#\n    )^#*expr.Expr_CallExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  cel.expr.conformance.proto2.TestAllTypes{\n    repeated_timestamp:[\n      timestamp(\n        1~int\n      )~timestamp^int64_to_timestamp,\n      null~null\n    ]~list(null)\n  }~cel.expr.conformance.proto2.TestAllTypes^cel.expr.conformance.proto2.TestAllTypes.repeated_timestamp~list(timestamp),\n  [\n    timestamp(\n      1~int\n    )~timestamp^int64_to_timestamp\n  ]~list(timestamp)\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "repeated_field_duration_null_pruned",
+                expr: "TestAllTypes{repeated_duration: [duration('1s'), null]}.repeated_duration == [duration('1s')]",
+                container: "cel.expr.conformance.proto2",
+                value: { boolValue: true },
+              },
+              ast: '_==_(\n  TestAllTypes{\n    repeated_duration:[\n      duration(\n        "1s"^#*expr.Constant_StringValue#\n      )^#*expr.Expr_CallExpr#,\n      null^#*expr.Constant_NullValue#\n    ]^#*expr.Expr_ListExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#.repeated_duration^#*expr.Expr_SelectExpr#,\n  [\n    duration(\n      "1s"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '_==_(\n  cel.expr.conformance.proto2.TestAllTypes{\n    repeated_duration:[\n      duration(\n        "1s"~string\n      )~duration^string_to_duration,\n      null~null\n    ]~list(null)\n  }~cel.expr.conformance.proto2.TestAllTypes^cel.expr.conformance.proto2.TestAllTypes.repeated_duration~list(duration),\n  [\n    duration(\n      "1s"~string\n    )~duration^string_to_duration\n  ]~list(duration)\n)~bool^equals',
+              type: "bool",
+            },
+            {
+              original: {
+                name: "repeated_field_wrapper_null_pruned",
+                expr: "TestAllTypes{repeated_int32_wrapper: [1, null]}.repeated_int32_wrapper == [1]",
+                container: "cel.expr.conformance.proto2",
+                value: { boolValue: true },
+              },
+              ast: "_==_(\n  TestAllTypes{\n    repeated_int32_wrapper:[\n      1^#*expr.Constant_Int64Value#,\n      null^#*expr.Constant_NullValue#\n    ]^#*expr.Expr_ListExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#.repeated_int32_wrapper^#*expr.Expr_SelectExpr#,\n  [\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  cel.expr.conformance.proto2.TestAllTypes{\n    repeated_int32_wrapper:[\n      1~int,\n      null~null\n    ]~list(dyn)\n  }~cel.expr.conformance.proto2.TestAllTypes^cel.expr.conformance.proto2.TestAllTypes.repeated_int32_wrapper~list(wrapper(int)),\n  [\n    1~int\n  ]~list(int)\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "repeated_field_anytype_null_retained",
+                expr: "TestAllTypes{repeated_any: [1, null]}.repeated_any == [1, null]",
+                container: "cel.expr.conformance.proto2",
+                value: { boolValue: true },
+              },
+              ast: "_==_(\n  TestAllTypes{\n    repeated_any:[\n      1^#*expr.Constant_Int64Value#,\n      null^#*expr.Constant_NullValue#\n    ]^#*expr.Expr_ListExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#.repeated_any^#*expr.Expr_SelectExpr#,\n  [\n    1^#*expr.Constant_Int64Value#,\n    null^#*expr.Constant_NullValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  cel.expr.conformance.proto2.TestAllTypes{\n    repeated_any:[\n      1~int,\n      null~null\n    ]~list(dyn)\n  }~cel.expr.conformance.proto2.TestAllTypes^cel.expr.conformance.proto2.TestAllTypes.repeated_any~list(any),\n  [\n    1~int,\n    null~null\n  ]~list(dyn)\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "repeated_field_jsontype_null_retained",
+                expr: "TestAllTypes{repeated_value: [google.protobuf.Value{bool_value: true}, null]}.repeated_value == [true, null]",
+                container: "cel.expr.conformance.proto2",
+                value: { boolValue: true },
+              },
+              ast: "_==_(\n  TestAllTypes{\n    repeated_value:[\n      google.protobuf.Value{\n        bool_value:true^#*expr.Constant_BoolValue#^#*expr.Expr_CreateStruct_Entry#\n      }^#*expr.Expr_StructExpr#,\n      null^#*expr.Constant_NullValue#\n    ]^#*expr.Expr_ListExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#.repeated_value^#*expr.Expr_SelectExpr#,\n  [\n    true^#*expr.Constant_BoolValue#,\n    null^#*expr.Constant_NullValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  cel.expr.conformance.proto2.TestAllTypes{\n    repeated_value:[\n      google.protobuf.Value{\n        bool_value:true~bool\n      }~dyn^google.protobuf.Value,\n      null~null\n    ]~list(dyn)\n  }~cel.expr.conformance.proto2.TestAllTypes^cel.expr.conformance.proto2.TestAllTypes.repeated_value~list(dyn),\n  [\n    true~bool,\n    null~null\n  ]~list(dyn)\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "map_timestamp_null_pruned",
+                expr: "TestAllTypes{map_bool_timestamp: {true: null, false: timestamp(1)}}.map_bool_timestamp == {false: timestamp(1)}",
+                container: "cel.expr.conformance.proto2",
+                value: { boolValue: true },
+              },
+              ast: "_==_(\n  TestAllTypes{\n    map_bool_timestamp:{\n      true^#*expr.Constant_BoolValue#:null^#*expr.Constant_NullValue#^#*expr.Expr_CreateStruct_Entry#,\n      false^#*expr.Constant_BoolValue#:timestamp(\n        1^#*expr.Constant_Int64Value#\n      )^#*expr.Expr_CallExpr#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#.map_bool_timestamp^#*expr.Expr_SelectExpr#,\n  {\n    false^#*expr.Constant_BoolValue#:timestamp(\n      1^#*expr.Constant_Int64Value#\n    )^#*expr.Expr_CallExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  cel.expr.conformance.proto2.TestAllTypes{\n    map_bool_timestamp:{\n      true~bool:null~null,\n      false~bool:timestamp(\n        1~int\n      )~timestamp^int64_to_timestamp\n    }~map(bool, timestamp)\n  }~cel.expr.conformance.proto2.TestAllTypes^cel.expr.conformance.proto2.TestAllTypes.map_bool_timestamp~map(bool, timestamp),\n  {\n    false~bool:timestamp(\n      1~int\n    )~timestamp^int64_to_timestamp\n  }~map(bool, timestamp)\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "map_duration_null_pruned",
+                expr: "TestAllTypes{map_bool_duration: {true: null, false: duration('1s')}}.map_bool_duration == {false: duration('1s')}",
+                container: "cel.expr.conformance.proto2",
+                value: { boolValue: true },
+              },
+              ast: '_==_(\n  TestAllTypes{\n    map_bool_duration:{\n      true^#*expr.Constant_BoolValue#:null^#*expr.Constant_NullValue#^#*expr.Expr_CreateStruct_Entry#,\n      false^#*expr.Constant_BoolValue#:duration(\n        "1s"^#*expr.Constant_StringValue#\n      )^#*expr.Expr_CallExpr#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#.map_bool_duration^#*expr.Expr_SelectExpr#,\n  {\n    false^#*expr.Constant_BoolValue#:duration(\n      "1s"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '_==_(\n  cel.expr.conformance.proto2.TestAllTypes{\n    map_bool_duration:{\n      true~bool:null~null,\n      false~bool:duration(\n        "1s"~string\n      )~duration^string_to_duration\n    }~map(bool, duration)\n  }~cel.expr.conformance.proto2.TestAllTypes^cel.expr.conformance.proto2.TestAllTypes.map_bool_duration~map(bool, duration),\n  {\n    false~bool:duration(\n      "1s"~string\n    )~duration^string_to_duration\n  }~map(bool, duration)\n)~bool^equals',
+              type: "bool",
+            },
+            {
+              original: {
+                name: "map_wrapper_null_pruned",
+                expr: "TestAllTypes{map_bool_int32_wrapper: {true: null, false: 1}}.map_bool_int32_wrapper == {false: 1}",
+                container: "cel.expr.conformance.proto2",
+                value: { boolValue: true },
+              },
+              ast: "_==_(\n  TestAllTypes{\n    map_bool_int32_wrapper:{\n      true^#*expr.Constant_BoolValue#:null^#*expr.Constant_NullValue#^#*expr.Expr_CreateStruct_Entry#,\n      false^#*expr.Constant_BoolValue#:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#.map_bool_int32_wrapper^#*expr.Expr_SelectExpr#,\n  {\n    false^#*expr.Constant_BoolValue#:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  cel.expr.conformance.proto2.TestAllTypes{\n    map_bool_int32_wrapper:{\n      true~bool:null~null,\n      false~bool:1~int\n    }~map(bool, dyn)\n  }~cel.expr.conformance.proto2.TestAllTypes^cel.expr.conformance.proto2.TestAllTypes.map_bool_int32_wrapper~map(bool, wrapper(int)),\n  {\n    false~bool:1~int\n  }~map(bool, int)\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "map_anytype_null_retained",
+                expr: "TestAllTypes{map_bool_any: {true: null, false: 1}}.map_bool_any == {true: null, false: 1}",
+                container: "cel.expr.conformance.proto2",
+                value: { boolValue: true },
+              },
+              ast: "_==_(\n  TestAllTypes{\n    map_bool_any:{\n      true^#*expr.Constant_BoolValue#:null^#*expr.Constant_NullValue#^#*expr.Expr_CreateStruct_Entry#,\n      false^#*expr.Constant_BoolValue#:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#.map_bool_any^#*expr.Expr_SelectExpr#,\n  {\n    true^#*expr.Constant_BoolValue#:null^#*expr.Constant_NullValue#^#*expr.Expr_CreateStruct_Entry#,\n    false^#*expr.Constant_BoolValue#:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  cel.expr.conformance.proto2.TestAllTypes{\n    map_bool_any:{\n      true~bool:null~null,\n      false~bool:1~int\n    }~map(bool, dyn)\n  }~cel.expr.conformance.proto2.TestAllTypes^cel.expr.conformance.proto2.TestAllTypes.map_bool_any~map(bool, any),\n  {\n    true~bool:null~null,\n    false~bool:1~int\n  }~map(bool, dyn)\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "map_jsontype_null_retained",
+                expr: "TestAllTypes{map_bool_value: {true: null, false: google.protobuf.Value{bool_value: true}}}.map_bool_value == {true: null, false: true}",
+                container: "cel.expr.conformance.proto2",
+                value: { boolValue: true },
+              },
+              ast: "_==_(\n  TestAllTypes{\n    map_bool_value:{\n      true^#*expr.Constant_BoolValue#:null^#*expr.Constant_NullValue#^#*expr.Expr_CreateStruct_Entry#,\n      false^#*expr.Constant_BoolValue#:google.protobuf.Value{\n        bool_value:true^#*expr.Constant_BoolValue#^#*expr.Expr_CreateStruct_Entry#\n      }^#*expr.Expr_StructExpr#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#.map_bool_value^#*expr.Expr_SelectExpr#,\n  {\n    true^#*expr.Constant_BoolValue#:null^#*expr.Constant_NullValue#^#*expr.Expr_CreateStruct_Entry#,\n    false^#*expr.Constant_BoolValue#:true^#*expr.Constant_BoolValue#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  cel.expr.conformance.proto2.TestAllTypes{\n    map_bool_value:{\n      true~bool:null~null,\n      false~bool:google.protobuf.Value{\n        bool_value:true~bool\n      }~dyn^google.protobuf.Value\n    }~map(bool, dyn)\n  }~cel.expr.conformance.proto2.TestAllTypes^cel.expr.conformance.proto2.TestAllTypes.map_bool_value~map(bool, dyn),\n  {\n    true~bool:null~null,\n    false~bool:true~bool\n  }~map(bool, dyn)\n)~bool^equals",
               type: "bool",
             },
             {
@@ -25906,6 +28466,126 @@ export const tests: SerializedIncrementalTestSuite = {
             },
             {
               original: {
+                name: "repeated_field_timestamp_null_pruned",
+                expr: "TestAllTypes{repeated_timestamp: [timestamp(1), null]}.repeated_timestamp == [timestamp(1)]",
+                container: "cel.expr.conformance.proto3",
+                value: { boolValue: true },
+              },
+              ast: "_==_(\n  TestAllTypes{\n    repeated_timestamp:[\n      timestamp(\n        1^#*expr.Constant_Int64Value#\n      )^#*expr.Expr_CallExpr#,\n      null^#*expr.Constant_NullValue#\n    ]^#*expr.Expr_ListExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#.repeated_timestamp^#*expr.Expr_SelectExpr#,\n  [\n    timestamp(\n      1^#*expr.Constant_Int64Value#\n    )^#*expr.Expr_CallExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  cel.expr.conformance.proto3.TestAllTypes{\n    repeated_timestamp:[\n      timestamp(\n        1~int\n      )~timestamp^int64_to_timestamp,\n      null~null\n    ]~list(null)\n  }~cel.expr.conformance.proto3.TestAllTypes^cel.expr.conformance.proto3.TestAllTypes.repeated_timestamp~list(timestamp),\n  [\n    timestamp(\n      1~int\n    )~timestamp^int64_to_timestamp\n  ]~list(timestamp)\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "repeated_field_duration_null_pruned",
+                expr: "TestAllTypes{repeated_duration: [duration('1s'), null]}.repeated_duration == [duration('1s')]",
+                container: "cel.expr.conformance.proto3",
+                value: { boolValue: true },
+              },
+              ast: '_==_(\n  TestAllTypes{\n    repeated_duration:[\n      duration(\n        "1s"^#*expr.Constant_StringValue#\n      )^#*expr.Expr_CallExpr#,\n      null^#*expr.Constant_NullValue#\n    ]^#*expr.Expr_ListExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#.repeated_duration^#*expr.Expr_SelectExpr#,\n  [\n    duration(\n      "1s"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '_==_(\n  cel.expr.conformance.proto3.TestAllTypes{\n    repeated_duration:[\n      duration(\n        "1s"~string\n      )~duration^string_to_duration,\n      null~null\n    ]~list(null)\n  }~cel.expr.conformance.proto3.TestAllTypes^cel.expr.conformance.proto3.TestAllTypes.repeated_duration~list(duration),\n  [\n    duration(\n      "1s"~string\n    )~duration^string_to_duration\n  ]~list(duration)\n)~bool^equals',
+              type: "bool",
+            },
+            {
+              original: {
+                name: "repeated_field_wrapper_null_pruned",
+                expr: "TestAllTypes{repeated_int32_wrapper: [1, null]}.repeated_int32_wrapper == [1]",
+                container: "cel.expr.conformance.proto3",
+                value: { boolValue: true },
+              },
+              ast: "_==_(\n  TestAllTypes{\n    repeated_int32_wrapper:[\n      1^#*expr.Constant_Int64Value#,\n      null^#*expr.Constant_NullValue#\n    ]^#*expr.Expr_ListExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#.repeated_int32_wrapper^#*expr.Expr_SelectExpr#,\n  [\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  cel.expr.conformance.proto3.TestAllTypes{\n    repeated_int32_wrapper:[\n      1~int,\n      null~null\n    ]~list(dyn)\n  }~cel.expr.conformance.proto3.TestAllTypes^cel.expr.conformance.proto3.TestAllTypes.repeated_int32_wrapper~list(wrapper(int)),\n  [\n    1~int\n  ]~list(int)\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "repeated_field_anytype_null_retained",
+                expr: "TestAllTypes{repeated_any: [1, null]}.repeated_any == [1, null]",
+                container: "cel.expr.conformance.proto3",
+                value: { boolValue: true },
+              },
+              ast: "_==_(\n  TestAllTypes{\n    repeated_any:[\n      1^#*expr.Constant_Int64Value#,\n      null^#*expr.Constant_NullValue#\n    ]^#*expr.Expr_ListExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#.repeated_any^#*expr.Expr_SelectExpr#,\n  [\n    1^#*expr.Constant_Int64Value#,\n    null^#*expr.Constant_NullValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  cel.expr.conformance.proto3.TestAllTypes{\n    repeated_any:[\n      1~int,\n      null~null\n    ]~list(dyn)\n  }~cel.expr.conformance.proto3.TestAllTypes^cel.expr.conformance.proto3.TestAllTypes.repeated_any~list(any),\n  [\n    1~int,\n    null~null\n  ]~list(dyn)\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "repeated_field_jsontype_null_retained",
+                expr: "TestAllTypes{repeated_value: [google.protobuf.Value{bool_value: true}, null]}.repeated_value == [true, null]",
+                container: "cel.expr.conformance.proto3",
+                value: { boolValue: true },
+              },
+              ast: "_==_(\n  TestAllTypes{\n    repeated_value:[\n      google.protobuf.Value{\n        bool_value:true^#*expr.Constant_BoolValue#^#*expr.Expr_CreateStruct_Entry#\n      }^#*expr.Expr_StructExpr#,\n      null^#*expr.Constant_NullValue#\n    ]^#*expr.Expr_ListExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#.repeated_value^#*expr.Expr_SelectExpr#,\n  [\n    true^#*expr.Constant_BoolValue#,\n    null^#*expr.Constant_NullValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  cel.expr.conformance.proto3.TestAllTypes{\n    repeated_value:[\n      google.protobuf.Value{\n        bool_value:true~bool\n      }~dyn^google.protobuf.Value,\n      null~null\n    ]~list(dyn)\n  }~cel.expr.conformance.proto3.TestAllTypes^cel.expr.conformance.proto3.TestAllTypes.repeated_value~list(dyn),\n  [\n    true~bool,\n    null~null\n  ]~list(dyn)\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "map_timestamp_null_pruned",
+                expr: "TestAllTypes{map_bool_timestamp: {true: null, false: timestamp(1)}}.map_bool_timestamp == {false: timestamp(1)}",
+                container: "cel.expr.conformance.proto3",
+                value: { boolValue: true },
+              },
+              ast: "_==_(\n  TestAllTypes{\n    map_bool_timestamp:{\n      true^#*expr.Constant_BoolValue#:null^#*expr.Constant_NullValue#^#*expr.Expr_CreateStruct_Entry#,\n      false^#*expr.Constant_BoolValue#:timestamp(\n        1^#*expr.Constant_Int64Value#\n      )^#*expr.Expr_CallExpr#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#.map_bool_timestamp^#*expr.Expr_SelectExpr#,\n  {\n    false^#*expr.Constant_BoolValue#:timestamp(\n      1^#*expr.Constant_Int64Value#\n    )^#*expr.Expr_CallExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  cel.expr.conformance.proto3.TestAllTypes{\n    map_bool_timestamp:{\n      true~bool:null~null,\n      false~bool:timestamp(\n        1~int\n      )~timestamp^int64_to_timestamp\n    }~map(bool, timestamp)\n  }~cel.expr.conformance.proto3.TestAllTypes^cel.expr.conformance.proto3.TestAllTypes.map_bool_timestamp~map(bool, timestamp),\n  {\n    false~bool:timestamp(\n      1~int\n    )~timestamp^int64_to_timestamp\n  }~map(bool, timestamp)\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "map_duration_null_pruned",
+                expr: "TestAllTypes{map_bool_duration: {true: null, false: duration('1s')}}.map_bool_duration == {false: duration('1s')}",
+                container: "cel.expr.conformance.proto3",
+                value: { boolValue: true },
+              },
+              ast: '_==_(\n  TestAllTypes{\n    map_bool_duration:{\n      true^#*expr.Constant_BoolValue#:null^#*expr.Constant_NullValue#^#*expr.Expr_CreateStruct_Entry#,\n      false^#*expr.Constant_BoolValue#:duration(\n        "1s"^#*expr.Constant_StringValue#\n      )^#*expr.Expr_CallExpr#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#.map_bool_duration^#*expr.Expr_SelectExpr#,\n  {\n    false^#*expr.Constant_BoolValue#:duration(\n      "1s"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '_==_(\n  cel.expr.conformance.proto3.TestAllTypes{\n    map_bool_duration:{\n      true~bool:null~null,\n      false~bool:duration(\n        "1s"~string\n      )~duration^string_to_duration\n    }~map(bool, duration)\n  }~cel.expr.conformance.proto3.TestAllTypes^cel.expr.conformance.proto3.TestAllTypes.map_bool_duration~map(bool, duration),\n  {\n    false~bool:duration(\n      "1s"~string\n    )~duration^string_to_duration\n  }~map(bool, duration)\n)~bool^equals',
+              type: "bool",
+            },
+            {
+              original: {
+                name: "map_wrapper_null_pruned",
+                expr: "TestAllTypes{map_bool_int32_wrapper: {true: null, false: 1}}.map_bool_int32_wrapper == {false: 1}",
+                container: "cel.expr.conformance.proto3",
+                value: { boolValue: true },
+              },
+              ast: "_==_(\n  TestAllTypes{\n    map_bool_int32_wrapper:{\n      true^#*expr.Constant_BoolValue#:null^#*expr.Constant_NullValue#^#*expr.Expr_CreateStruct_Entry#,\n      false^#*expr.Constant_BoolValue#:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#.map_bool_int32_wrapper^#*expr.Expr_SelectExpr#,\n  {\n    false^#*expr.Constant_BoolValue#:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  cel.expr.conformance.proto3.TestAllTypes{\n    map_bool_int32_wrapper:{\n      true~bool:null~null,\n      false~bool:1~int\n    }~map(bool, dyn)\n  }~cel.expr.conformance.proto3.TestAllTypes^cel.expr.conformance.proto3.TestAllTypes.map_bool_int32_wrapper~map(bool, wrapper(int)),\n  {\n    false~bool:1~int\n  }~map(bool, int)\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "map_anytype_null_retained",
+                expr: "TestAllTypes{map_bool_any: {true: null, false: 1}}.map_bool_any == {true: null, false: 1}",
+                container: "cel.expr.conformance.proto3",
+                value: { boolValue: true },
+              },
+              ast: "_==_(\n  TestAllTypes{\n    map_bool_any:{\n      true^#*expr.Constant_BoolValue#:null^#*expr.Constant_NullValue#^#*expr.Expr_CreateStruct_Entry#,\n      false^#*expr.Constant_BoolValue#:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#.map_bool_any^#*expr.Expr_SelectExpr#,\n  {\n    true^#*expr.Constant_BoolValue#:null^#*expr.Constant_NullValue#^#*expr.Expr_CreateStruct_Entry#,\n    false^#*expr.Constant_BoolValue#:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  cel.expr.conformance.proto3.TestAllTypes{\n    map_bool_any:{\n      true~bool:null~null,\n      false~bool:1~int\n    }~map(bool, dyn)\n  }~cel.expr.conformance.proto3.TestAllTypes^cel.expr.conformance.proto3.TestAllTypes.map_bool_any~map(bool, any),\n  {\n    true~bool:null~null,\n    false~bool:1~int\n  }~map(bool, dyn)\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "map_jsontype_null_retained",
+                expr: "TestAllTypes{map_bool_value: {true: null, false: google.protobuf.Value{bool_value: true}}}.map_bool_value == {true: null, false: true}",
+                container: "cel.expr.conformance.proto3",
+                value: { boolValue: true },
+              },
+              ast: "_==_(\n  TestAllTypes{\n    map_bool_value:{\n      true^#*expr.Constant_BoolValue#:null^#*expr.Constant_NullValue#^#*expr.Expr_CreateStruct_Entry#,\n      false^#*expr.Constant_BoolValue#:google.protobuf.Value{\n        bool_value:true^#*expr.Constant_BoolValue#^#*expr.Expr_CreateStruct_Entry#\n      }^#*expr.Expr_StructExpr#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#.map_bool_value^#*expr.Expr_SelectExpr#,\n  {\n    true^#*expr.Constant_BoolValue#:null^#*expr.Constant_NullValue#^#*expr.Expr_CreateStruct_Entry#,\n    false^#*expr.Constant_BoolValue#:true^#*expr.Constant_BoolValue#^#*expr.Expr_CreateStruct_Entry#\n  }^#*expr.Expr_StructExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  cel.expr.conformance.proto3.TestAllTypes{\n    map_bool_value:{\n      true~bool:null~null,\n      false~bool:google.protobuf.Value{\n        bool_value:true~bool\n      }~dyn^google.protobuf.Value\n    }~map(bool, dyn)\n  }~cel.expr.conformance.proto3.TestAllTypes^cel.expr.conformance.proto3.TestAllTypes.map_bool_value~map(bool, dyn),\n  {\n    true~bool:null~null,\n    false~bool:true~bool\n  }~map(bool, dyn)\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
                 name: "single_scalar",
                 expr: "TestAllTypes{single_bool: null} == TestAllTypes{}",
                 disableCheck: true,
@@ -25988,6 +28668,1046 @@ export const tests: SerializedIncrementalTestSuite = {
               },
               error:
                 "ERROR: get_field:1:14: unsupported syntax: '`'\n | TestAllTypes{`in`: true}.`in`\n | .............^\nERROR: get_field:1:26: unsupported syntax: '`'\n | TestAllTypes{`in`: true}.`in`\n | .........................^",
+            },
+          ],
+        },
+      ],
+    },
+    {
+      name: "sets_ext",
+      suites: [
+        {
+          name: "contains",
+          tests: [
+            {
+              original: { name: "empty_empty", expr: "sets.contains([], [])" },
+              ast: "sets^#*expr.Expr_IdentExpr#.contains(\n  []^#*expr.Expr_ListExpr#,\n  []^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.contains([], [])\n | ^\nERROR: \u003cinput\u003e:1:14: found no matching overload for 'contains' applied to '!error!.(list(dyn), list(dyn))'\n | sets.contains([], [])\n | .............^",
+            },
+            {
+              original: {
+                name: "nonempty_empty",
+                expr: "sets.contains([1], [])",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.contains(\n  [\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#,\n  []^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.contains([1], [])\n | ^\nERROR: \u003cinput\u003e:1:14: found no matching overload for 'contains' applied to '!error!.(list(int), list(dyn))'\n | sets.contains([1], [])\n | .............^",
+            },
+            {
+              original: {
+                name: "empty_nonempty",
+                expr: "!sets.contains([], [1])",
+              },
+              ast: "!_(\n  sets^#*expr.Expr_IdentExpr#.contains(\n    []^#*expr.Expr_ListExpr#,\n    [\n      1^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.contains([], [1])\n | .^\nERROR: \u003cinput\u003e:1:15: found no matching overload for 'contains' applied to '!error!.(list(dyn), list(int))'\n | !sets.contains([], [1])\n | ..............^",
+            },
+            {
+              original: {
+                name: "single_equal",
+                expr: "sets.contains([1], [1])",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.contains(\n  [\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.contains([1], [1])\n | ^\nERROR: \u003cinput\u003e:1:14: found no matching overload for 'contains' applied to '!error!.(list(int), list(int))'\n | sets.contains([1], [1])\n | .............^",
+            },
+            {
+              original: {
+                name: "single_not_equal",
+                expr: "!sets.contains([1], [2])",
+              },
+              ast: "!_(\n  sets^#*expr.Expr_IdentExpr#.contains(\n    [\n      1^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      2^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.contains([1], [2])\n | .^\nERROR: \u003cinput\u003e:1:15: found no matching overload for 'contains' applied to '!error!.(list(int), list(int))'\n | !sets.contains([1], [2])\n | ..............^",
+            },
+            {
+              original: {
+                name: "duplicates_in_sublist",
+                expr: "sets.contains([1], [1, 1])",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.contains(\n  [\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    1^#*expr.Constant_Int64Value#,\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.contains([1], [1, 1])\n | ^\nERROR: \u003cinput\u003e:1:14: found no matching overload for 'contains' applied to '!error!.(list(int), list(int))'\n | sets.contains([1], [1, 1])\n | .............^",
+            },
+            {
+              original: {
+                name: "duplicates_in_list",
+                expr: "sets.contains([1, 1], [1])",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.contains(\n  [\n    1^#*expr.Constant_Int64Value#,\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.contains([1, 1], [1])\n | ^\nERROR: \u003cinput\u003e:1:14: found no matching overload for 'contains' applied to '!error!.(list(int), list(int))'\n | sets.contains([1, 1], [1])\n | .............^",
+            },
+            {
+              original: {
+                name: "subset",
+                expr: "sets.contains([1, 2, 3, 4], [2, 3])",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.contains(\n  [\n    1^#*expr.Constant_Int64Value#,\n    2^#*expr.Constant_Int64Value#,\n    3^#*expr.Constant_Int64Value#,\n    4^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    2^#*expr.Constant_Int64Value#,\n    3^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.contains([1, 2, 3, 4], [2, 3])\n | ^\nERROR: \u003cinput\u003e:1:14: found no matching overload for 'contains' applied to '!error!.(list(int), list(int))'\n | sets.contains([1, 2, 3, 4], [2, 3])\n | .............^",
+            },
+            {
+              original: {
+                name: "not_subset",
+                expr: "!sets.contains([1, 2], [2, 3])",
+              },
+              ast: "!_(\n  sets^#*expr.Expr_IdentExpr#.contains(\n    [\n      1^#*expr.Constant_Int64Value#,\n      2^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      2^#*expr.Constant_Int64Value#,\n      3^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.contains([1, 2], [2, 3])\n | .^\nERROR: \u003cinput\u003e:1:15: found no matching overload for 'contains' applied to '!error!.(list(int), list(int))'\n | !sets.contains([1, 2], [2, 3])\n | ..............^",
+            },
+            {
+              original: {
+                name: "superset_not_contained",
+                expr: "!sets.contains([1], [1, 2])",
+              },
+              ast: "!_(\n  sets^#*expr.Expr_IdentExpr#.contains(\n    [\n      1^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      1^#*expr.Constant_Int64Value#,\n      2^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.contains([1], [1, 2])\n | .^\nERROR: \u003cinput\u003e:1:15: found no matching overload for 'contains' applied to '!error!.(list(int), list(int))'\n | !sets.contains([1], [1, 2])\n | ..............^",
+            },
+            {
+              original: {
+                name: "heterogeneous_numeric",
+                expr: "sets.contains([1, 2.0, 3u], [1.0, 2u, 3])",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.contains(\n  [\n    1^#*expr.Constant_Int64Value#,\n    2^#*expr.Constant_DoubleValue#,\n    3u^#*expr.Constant_Uint64Value#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    1^#*expr.Constant_DoubleValue#,\n    2u^#*expr.Constant_Uint64Value#,\n    3^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.contains([1, 2.0, 3u], [1.0, 2u, 3])\n | ^\nERROR: \u003cinput\u003e:1:14: found no matching overload for 'contains' applied to '!error!.(list(dyn), list(dyn))'\n | sets.contains([1, 2.0, 3u], [1.0, 2u, 3])\n | .............^",
+            },
+            {
+              original: {
+                name: "heterogeneous_numeric_duplicates",
+                expr: "sets.contains([1, 2], [2u, 2.0])",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.contains(\n  [\n    1^#*expr.Constant_Int64Value#,\n    2^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    2u^#*expr.Constant_Uint64Value#,\n    2^#*expr.Constant_DoubleValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.contains([1, 2], [2u, 2.0])\n | ^\nERROR: \u003cinput\u003e:1:14: found no matching overload for 'contains' applied to '!error!.(list(int), list(dyn))'\n | sets.contains([1, 2], [2u, 2.0])\n | .............^",
+            },
+            {
+              original: {
+                name: "heterogeneous_numeric_fractional_false",
+                expr: "!sets.contains([1], [1.1, 1u])",
+              },
+              ast: "!_(\n  sets^#*expr.Expr_IdentExpr#.contains(\n    [\n      1^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      1.1^#*expr.Constant_DoubleValue#,\n      1u^#*expr.Constant_Uint64Value#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.contains([1], [1.1, 1u])\n | .^\nERROR: \u003cinput\u003e:1:15: found no matching overload for 'contains' applied to '!error!.(list(int), list(dyn))'\n | !sets.contains([1], [1.1, 1u])\n | ..............^",
+            },
+            {
+              original: {
+                name: "numeric_negatives",
+                expr: "sets.contains([-1, -9223372036854775808], [-1.0, -9223372036854775808])",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.contains(\n  [\n    -1^#*expr.Constant_Int64Value#,\n    -9223372036854775808^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    -1^#*expr.Constant_DoubleValue#,\n    -9223372036854775808^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.contains([-1, -9223372036854775808], [-1.0, -9223372036854775808])\n | ^\nERROR: \u003cinput\u003e:1:14: found no matching overload for 'contains' applied to '!error!.(list(int), list(dyn))'\n | sets.contains([-1, -9223372036854775808], [-1.0, -9223372036854775808])\n | .............^",
+            },
+            {
+              original: {
+                name: "numeric_negatives_and_uint_false",
+                expr: "!sets.contains([18446744073709551615u, 0u, 1], [-1, -9223372036854775808])",
+              },
+              ast: "!_(\n  sets^#*expr.Expr_IdentExpr#.contains(\n    [\n      18446744073709551615u^#*expr.Constant_Uint64Value#,\n      0u^#*expr.Constant_Uint64Value#,\n      1^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      -1^#*expr.Constant_Int64Value#,\n      -9223372036854775808^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.contains([18446744073709551615u, 0u, 1], [-1, -9223372036854775808])\n | .^\nERROR: \u003cinput\u003e:1:15: found no matching overload for 'contains' applied to '!error!.(list(dyn), list(int))'\n | !sets.contains([18446744073709551615u, 0u, 1], [-1, -9223372036854775808])\n | ..............^",
+            },
+            {
+              original: {
+                name: "numeric_uint64_max",
+                expr: "sets.contains([18446744073709551615u, 0u], [18446744073709551615u])",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.contains(\n  [\n    18446744073709551615u^#*expr.Constant_Uint64Value#,\n    0u^#*expr.Constant_Uint64Value#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    18446744073709551615u^#*expr.Constant_Uint64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.contains([18446744073709551615u, 0u], [18446744073709551615u])\n | ^\nERROR: \u003cinput\u003e:1:14: found no matching overload for 'contains' applied to '!error!.(list(uint), list(uint))'\n | sets.contains([18446744073709551615u, 0u], [18446744073709551615u])\n | .............^",
+            },
+            {
+              original: {
+                name: "numeric_uint64_max_false",
+                expr: "!sets.contains([-1, 9223372036854775807, 18446744073709590000.0], [18446744073709551615u])",
+              },
+              ast: "!_(\n  sets^#*expr.Expr_IdentExpr#.contains(\n    [\n      -1^#*expr.Constant_Int64Value#,\n      9223372036854775807^#*expr.Constant_Int64Value#,\n      1.844674407370959e+19^#*expr.Constant_DoubleValue#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      18446744073709551615u^#*expr.Constant_Uint64Value#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.contains([-1, 9223372036854775807, 18446744073709590000.0], [18446744073709551615u])\n | .^\nERROR: \u003cinput\u003e:1:15: found no matching overload for 'contains' applied to '!error!.(list(dyn), list(uint))'\n | !sets.contains([-1, 9223372036854775807, 18446744073709590000.0], [18446744073709551615u])\n | ..............^",
+            },
+            {
+              original: {
+                name: "double_nan_false",
+                expr: "!sets.contains([double('NaN')], [double('NaN')])",
+              },
+              ast: '!_(\n  sets^#*expr.Expr_IdentExpr#.contains(\n    [\n      double(\n        "NaN"^#*expr.Constant_StringValue#\n      )^#*expr.Expr_CallExpr#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      double(\n        "NaN"^#*expr.Constant_StringValue#\n      )^#*expr.Expr_CallExpr#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.contains([double('NaN')], [double('NaN')])\n | .^\nERROR: \u003cinput\u003e:1:15: found no matching overload for 'contains' applied to '!error!.(list(double), list(double))'\n | !sets.contains([double('NaN')], [double('NaN')])\n | ..............^",
+            },
+            {
+              original: {
+                name: "double_inf",
+                expr: "sets.contains([double('Infinity'), double('-Infinity')], [double('Infinity')])",
+              },
+              ast: 'sets^#*expr.Expr_IdentExpr#.contains(\n  [\n    double(\n      "Infinity"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#,\n    double(\n      "-Infinity"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    double(\n      "Infinity"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.contains([double('Infinity'), double('-Infinity')], [double('Infinity')])\n | ^\nERROR: \u003cinput\u003e:1:14: found no matching overload for 'contains' applied to '!error!.(list(double), list(double))'\n | sets.contains([double('Infinity'), double('-Infinity')], [double('Infinity')])\n | .............^",
+            },
+            {
+              original: {
+                name: "double_inf_false",
+                expr: "!sets.contains([double('Infinity'), 9223372036854775807, 18446744073709551615u], [double('-Infinity')])",
+              },
+              ast: '!_(\n  sets^#*expr.Expr_IdentExpr#.contains(\n    [\n      double(\n        "Infinity"^#*expr.Constant_StringValue#\n      )^#*expr.Expr_CallExpr#,\n      9223372036854775807^#*expr.Constant_Int64Value#,\n      18446744073709551615u^#*expr.Constant_Uint64Value#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      double(\n        "-Infinity"^#*expr.Constant_StringValue#\n      )^#*expr.Expr_CallExpr#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.contains([double('Infinity'), 9223372036854775807, 18446744073709551615u], [double('-Infinity')])\n | .^\nERROR: \u003cinput\u003e:1:15: found no matching overload for 'contains' applied to '!error!.(list(dyn), list(double))'\n | !sets.contains([double('Infinity'), 9223372036854775807, 18446744073709551615u], [double('-Infinity')])\n | ..............^",
+            },
+            {
+              original: {
+                name: "heterogeneous_types_true",
+                expr: "sets.contains([1, '1'], [1])",
+              },
+              ast: 'sets^#*expr.Expr_IdentExpr#.contains(\n  [\n    1^#*expr.Constant_Int64Value#,\n    "1"^#*expr.Constant_StringValue#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.contains([1, '1'], [1])\n | ^\nERROR: \u003cinput\u003e:1:14: found no matching overload for 'contains' applied to '!error!.(list(dyn), list(int))'\n | sets.contains([1, '1'], [1])\n | .............^",
+            },
+            {
+              original: {
+                name: "heterogeneous_types_false",
+                expr: "!sets.contains([1], ['1', 1])",
+              },
+              ast: '!_(\n  sets^#*expr.Expr_IdentExpr#.contains(\n    [\n      1^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      "1"^#*expr.Constant_StringValue#,\n      1^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.contains([1], ['1', 1])\n | .^\nERROR: \u003cinput\u003e:1:15: found no matching overload for 'contains' applied to '!error!.(list(int), list(dyn))'\n | !sets.contains([1], ['1', 1])\n | ..............^",
+            },
+            {
+              original: {
+                name: "strings",
+                expr: "sets.contains(['a', 'b', 'c'], ['b', 'a'])",
+              },
+              ast: 'sets^#*expr.Expr_IdentExpr#.contains(\n  [\n    "a"^#*expr.Constant_StringValue#,\n    "b"^#*expr.Constant_StringValue#,\n    "c"^#*expr.Constant_StringValue#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    "b"^#*expr.Constant_StringValue#,\n    "a"^#*expr.Constant_StringValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.contains(['a', 'b', 'c'], ['b', 'a'])\n | ^\nERROR: \u003cinput\u003e:1:14: found no matching overload for 'contains' applied to '!error!.(list(string), list(string))'\n | sets.contains(['a', 'b', 'c'], ['b', 'a'])\n | .............^",
+            },
+            {
+              original: {
+                name: "strings_false",
+                expr: "!sets.contains(['a', 'b'], ['b', 'c'])",
+              },
+              ast: '!_(\n  sets^#*expr.Expr_IdentExpr#.contains(\n    [\n      "a"^#*expr.Constant_StringValue#,\n      "b"^#*expr.Constant_StringValue#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      "b"^#*expr.Constant_StringValue#,\n      "c"^#*expr.Constant_StringValue#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.contains(['a', 'b'], ['b', 'c'])\n | .^\nERROR: \u003cinput\u003e:1:15: found no matching overload for 'contains' applied to '!error!.(list(string), list(string))'\n | !sets.contains(['a', 'b'], ['b', 'c'])\n | ..............^",
+            },
+            {
+              original: {
+                name: "bools",
+                expr: "sets.contains([true, false], [false])",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.contains(\n  [\n    true^#*expr.Constant_BoolValue#,\n    false^#*expr.Constant_BoolValue#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    false^#*expr.Constant_BoolValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.contains([true, false], [false])\n | ^\nERROR: \u003cinput\u003e:1:14: found no matching overload for 'contains' applied to '!error!.(list(bool), list(bool))'\n | sets.contains([true, false], [false])\n | .............^",
+            },
+            {
+              original: {
+                name: "bytes",
+                expr: "sets.contains([b'a', b'b'], [b'b'])",
+              },
+              ast: 'sets^#*expr.Expr_IdentExpr#.contains(\n  [\n    b"a"^#*expr.Constant_BytesValue#,\n    b"b"^#*expr.Constant_BytesValue#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    b"b"^#*expr.Constant_BytesValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.contains([b'a', b'b'], [b'b'])\n | ^\nERROR: \u003cinput\u003e:1:14: found no matching overload for 'contains' applied to '!error!.(list(bytes), list(bytes))'\n | sets.contains([b'a', b'b'], [b'b'])\n | .............^",
+            },
+            {
+              original: {
+                name: "nested_lists",
+                expr: "sets.contains([[1], [2, 3]], [[2, 3.0]])",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.contains(\n  [\n    [\n      1^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      2^#*expr.Constant_Int64Value#,\n      3^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    [\n      2^#*expr.Constant_Int64Value#,\n      3^#*expr.Constant_DoubleValue#\n    ]^#*expr.Expr_ListExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.contains([[1], [2, 3]], [[2, 3.0]])\n | ^\nERROR: \u003cinput\u003e:1:14: found no matching overload for 'contains' applied to '!error!.(list(list(int)), list(list(dyn)))'\n | sets.contains([[1], [2, 3]], [[2, 3.0]])\n | .............^",
+            },
+            {
+              original: {
+                name: "nested_lists_false",
+                expr: "!sets.contains([[1], [2], [3]], [[2, 3]])",
+              },
+              ast: "!_(\n  sets^#*expr.Expr_IdentExpr#.contains(\n    [\n      [\n        1^#*expr.Constant_Int64Value#\n      ]^#*expr.Expr_ListExpr#,\n      [\n        2^#*expr.Constant_Int64Value#\n      ]^#*expr.Expr_ListExpr#,\n      [\n        3^#*expr.Constant_Int64Value#\n      ]^#*expr.Expr_ListExpr#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      [\n        2^#*expr.Constant_Int64Value#,\n        3^#*expr.Constant_Int64Value#\n      ]^#*expr.Expr_ListExpr#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.contains([[1], [2], [3]], [[2, 3]])\n | .^\nERROR: \u003cinput\u003e:1:15: found no matching overload for 'contains' applied to '!error!.(list(list(int)), list(list(int)))'\n | !sets.contains([[1], [2], [3]], [[2, 3]])\n | ..............^",
+            },
+            {
+              original: {
+                name: "maps",
+                expr: "sets.contains([{'a': 'b'}, {'c': 'd'}], [{'a': 'b'}])",
+              },
+              ast: 'sets^#*expr.Expr_IdentExpr#.contains(\n  [\n    {\n      "a"^#*expr.Constant_StringValue#:"b"^#*expr.Constant_StringValue#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#,\n    {\n      "c"^#*expr.Constant_StringValue#:"d"^#*expr.Constant_StringValue#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    {\n      "a"^#*expr.Constant_StringValue#:"b"^#*expr.Constant_StringValue#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.contains([{'a': 'b'}, {'c': 'd'}], [{'a': 'b'}])\n | ^\nERROR: \u003cinput\u003e:1:14: found no matching overload for 'contains' applied to '!error!.(list(map(string, string)), list(map(string, string)))'\n | sets.contains([{'a': 'b'}, {'c': 'd'}], [{'a': 'b'}])\n | .............^",
+            },
+            {
+              original: {
+                name: "maps_heterogeneous_numeric",
+                expr: "sets.contains([{1: 1}], [{1: 1u}, {1: 1.0}])",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.contains(\n  [\n    {\n      1^#*expr.Constant_Int64Value#:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    {\n      1^#*expr.Constant_Int64Value#:1u^#*expr.Constant_Uint64Value#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#,\n    {\n      1^#*expr.Constant_Int64Value#:1^#*expr.Constant_DoubleValue#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.contains([{1: 1}], [{1: 1u}, {1: 1.0}])\n | ^\nERROR: \u003cinput\u003e:1:14: found no matching overload for 'contains' applied to '!error!.(list(map(int, int)), list(dyn))'\n | sets.contains([{1: 1}], [{1: 1u}, {1: 1.0}])\n | .............^",
+            },
+            {
+              original: {
+                name: "maps_heterogeneous_keys",
+                expr: "sets.contains([{'a': 1, 1: 2, 2u: 3, true: 4}, {'b': 5}], [{true: 4, 2u: 3.0, 1: 2u, 'a': 1.0}])",
+              },
+              ast: 'sets^#*expr.Expr_IdentExpr#.contains(\n  [\n    {\n      "a"^#*expr.Constant_StringValue#:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n      1^#*expr.Constant_Int64Value#:2^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n      2u^#*expr.Constant_Uint64Value#:3^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n      true^#*expr.Constant_BoolValue#:4^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#,\n    {\n      "b"^#*expr.Constant_StringValue#:5^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    {\n      true^#*expr.Constant_BoolValue#:4^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n      2u^#*expr.Constant_Uint64Value#:3^#*expr.Constant_DoubleValue#^#*expr.Expr_CreateStruct_Entry#,\n      1^#*expr.Constant_Int64Value#:2u^#*expr.Constant_Uint64Value#^#*expr.Expr_CreateStruct_Entry#,\n      "a"^#*expr.Constant_StringValue#:1^#*expr.Constant_DoubleValue#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.contains([{'a': 1, 1: 2, 2u: 3, true: 4}, {'b': 5}], [{true: 4, 2u: 3.0, 1: 2u, 'a': 1.0}])\n | ^\nERROR: \u003cinput\u003e:1:14: found no matching overload for 'contains' applied to '!error!.(list(map(dyn, int)), list(map(dyn, dyn)))'\n | sets.contains([{'a': 1, 1: 2, 2u: 3, true: 4}, {'b': 5}], [{true: 4, 2u: 3.0, 1: 2u, 'a': 1.0}])\n | .............^",
+            },
+            {
+              original: {
+                name: "maps_heterogeneous_keys_false",
+                expr: "!sets.contains([{'a': 1, 1: 2}], [{'a': 1, '1': 2}])",
+              },
+              ast: '!_(\n  sets^#*expr.Expr_IdentExpr#.contains(\n    [\n      {\n        "a"^#*expr.Constant_StringValue#:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n        1^#*expr.Constant_Int64Value#:2^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n      }^#*expr.Expr_StructExpr#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      {\n        "a"^#*expr.Constant_StringValue#:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n        "1"^#*expr.Constant_StringValue#:2^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n      }^#*expr.Expr_StructExpr#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.contains([{'a': 1, 1: 2}], [{'a': 1, '1': 2}])\n | .^\nERROR: \u003cinput\u003e:1:15: found no matching overload for 'contains' applied to '!error!.(list(map(dyn, int)), list(map(string, int)))'\n | !sets.contains([{'a': 1, 1: 2}], [{'a': 1, '1': 2}])\n | ..............^",
+            },
+            {
+              original: {
+                name: "maps_false",
+                expr: "!sets.contains([{'a': 'b'}], [{'a': 'b'}, {'c': 'd'}])",
+              },
+              ast: '!_(\n  sets^#*expr.Expr_IdentExpr#.contains(\n    [\n      {\n        "a"^#*expr.Constant_StringValue#:"b"^#*expr.Constant_StringValue#^#*expr.Expr_CreateStruct_Entry#\n      }^#*expr.Expr_StructExpr#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      {\n        "a"^#*expr.Constant_StringValue#:"b"^#*expr.Constant_StringValue#^#*expr.Expr_CreateStruct_Entry#\n      }^#*expr.Expr_StructExpr#,\n      {\n        "c"^#*expr.Constant_StringValue#:"d"^#*expr.Constant_StringValue#^#*expr.Expr_CreateStruct_Entry#\n      }^#*expr.Expr_StructExpr#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.contains([{'a': 'b'}], [{'a': 'b'}, {'c': 'd'}])\n | .^\nERROR: \u003cinput\u003e:1:15: found no matching overload for 'contains' applied to '!error!.(list(map(string, string)), list(map(string, string)))'\n | !sets.contains([{'a': 'b'}], [{'a': 'b'}, {'c': 'd'}])\n | ..............^",
+            },
+            {
+              original: {
+                name: "proto_wrappers",
+                expr: "sets.contains([TestAllTypes{single_int64_wrapper: 1}.single_int64_wrapper, TestAllTypes{}.single_int64_wrapper], [1, null])",
+                container: "cel.expr.conformance.proto3",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.contains(\n  [\n    TestAllTypes{\n      single_int64_wrapper:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#.single_int64_wrapper^#*expr.Expr_SelectExpr#,\n    TestAllTypes{}^#*expr.Expr_StructExpr#.single_int64_wrapper^#*expr.Expr_SelectExpr#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    1^#*expr.Constant_Int64Value#,\n    null^#*expr.Constant_NullValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container 'cel.expr.conformance.proto3')\n | sets.contains([TestAllTypes{single_int64_wrapper: 1}.single_int64_wrapper, TestAllTypes{}.single_int64_wrapper], [1, null])\n | ^\nERROR: \u003cinput\u003e:1:14: found no matching overload for 'contains' applied to '!error!.(list(wrapper(int)), list(dyn))'\n | sets.contains([TestAllTypes{single_int64_wrapper: 1}.single_int64_wrapper, TestAllTypes{}.single_int64_wrapper], [1, null])\n | .............^",
+            },
+            {
+              original: {
+                name: "proto_wrappers_messages",
+                expr: "sets.contains([google.protobuf.Int64Value{value: 1}, google.protobuf.Int64Value{}], [1u, 0.0])",
+                container: "cel.expr.conformance.proto3",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.contains(\n  [\n    google.protobuf.Int64Value{\n      value:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#,\n    google.protobuf.Int64Value{}^#*expr.Expr_StructExpr#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    1u^#*expr.Constant_Uint64Value#,\n    0^#*expr.Constant_DoubleValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container 'cel.expr.conformance.proto3')\n | sets.contains([google.protobuf.Int64Value{value: 1}, google.protobuf.Int64Value{}], [1u, 0.0])\n | ^\nERROR: \u003cinput\u003e:1:14: found no matching overload for 'contains' applied to '!error!.(list(wrapper(int)), list(dyn))'\n | sets.contains([google.protobuf.Int64Value{value: 1}, google.protobuf.Int64Value{}], [1u, 0.0])\n | .............^",
+            },
+            {
+              original: {
+                name: "proto_wrappers_null_not_default_false",
+                expr: "!sets.contains([TestAllTypes{}.single_int64_wrapper], [0])",
+                container: "cel.expr.conformance.proto3",
+              },
+              ast: "!_(\n  sets^#*expr.Expr_IdentExpr#.contains(\n    [\n      TestAllTypes{}^#*expr.Expr_StructExpr#.single_int64_wrapper^#*expr.Expr_SelectExpr#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      0^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container 'cel.expr.conformance.proto3')\n | !sets.contains([TestAllTypes{}.single_int64_wrapper], [0])\n | .^\nERROR: \u003cinput\u003e:1:15: found no matching overload for 'contains' applied to '!error!.(list(wrapper(int)), list(int))'\n | !sets.contains([TestAllTypes{}.single_int64_wrapper], [0])\n | ..............^",
+            },
+            {
+              original: {
+                name: "proto_messages",
+                expr: "sets.contains([TestAllTypes{single_int64: 1, single_uint64: 2u}, TestAllTypes{single_int64: 3}], [TestAllTypes{single_int64: 1, single_uint64: 2u}])",
+                container: "cel.expr.conformance.proto3",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.contains(\n  [\n    TestAllTypes{\n      single_int64:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n      single_uint64:2u^#*expr.Constant_Uint64Value#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#,\n    TestAllTypes{\n      single_int64:3^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    TestAllTypes{\n      single_int64:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n      single_uint64:2u^#*expr.Constant_Uint64Value#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container 'cel.expr.conformance.proto3')\n | sets.contains([TestAllTypes{single_int64: 1, single_uint64: 2u}, TestAllTypes{single_int64: 3}], [TestAllTypes{single_int64: 1, single_uint64: 2u}])\n | ^\nERROR: \u003cinput\u003e:1:14: found no matching overload for 'contains' applied to '!error!.(list(cel.expr.conformance.proto3.TestAllTypes), list(cel.expr.conformance.proto3.TestAllTypes))'\n | sets.contains([TestAllTypes{single_int64: 1, single_uint64: 2u}, TestAllTypes{single_int64: 3}], [TestAllTypes{single_int64: 1, single_uint64: 2u}])\n | .............^",
+            },
+            {
+              original: {
+                name: "proto_messages_false",
+                expr: "!sets.contains([TestAllTypes{single_int64: 1, single_uint64: 2u}], [TestAllTypes{single_int64: 2, single_uint64: 3u}])",
+                container: "cel.expr.conformance.proto3",
+              },
+              ast: "!_(\n  sets^#*expr.Expr_IdentExpr#.contains(\n    [\n      TestAllTypes{\n        single_int64:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n        single_uint64:2u^#*expr.Constant_Uint64Value#^#*expr.Expr_CreateStruct_Entry#\n      }^#*expr.Expr_StructExpr#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      TestAllTypes{\n        single_int64:2^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n        single_uint64:3u^#*expr.Constant_Uint64Value#^#*expr.Expr_CreateStruct_Entry#\n      }^#*expr.Expr_StructExpr#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container 'cel.expr.conformance.proto3')\n | !sets.contains([TestAllTypes{single_int64: 1, single_uint64: 2u}], [TestAllTypes{single_int64: 2, single_uint64: 3u}])\n | .^\nERROR: \u003cinput\u003e:1:15: found no matching overload for 'contains' applied to '!error!.(list(cel.expr.conformance.proto3.TestAllTypes), list(cel.expr.conformance.proto3.TestAllTypes))'\n | !sets.contains([TestAllTypes{single_int64: 1, single_uint64: 2u}], [TestAllTypes{single_int64: 2, single_uint64: 3u}])\n | ..............^",
+            },
+          ],
+        },
+        {
+          name: "equivalent",
+          tests: [
+            {
+              original: {
+                name: "empty_empty",
+                expr: "sets.equivalent([], [])",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.equivalent(\n  []^#*expr.Expr_ListExpr#,\n  []^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.equivalent([], [])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'equivalent' (in container '')\n | sets.equivalent([], [])\n | ...............^",
+            },
+            {
+              original: {
+                name: "nonempty_empty",
+                expr: "!sets.equivalent([1], [])",
+              },
+              ast: "!_(\n  sets^#*expr.Expr_IdentExpr#.equivalent(\n    [\n      1^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#,\n    []^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.equivalent([1], [])\n | .^\nERROR: \u003cinput\u003e:1:17: undeclared reference to 'equivalent' (in container '')\n | !sets.equivalent([1], [])\n | ................^",
+            },
+            {
+              original: {
+                name: "empty_nonempty",
+                expr: "!sets.equivalent([], [1])",
+              },
+              ast: "!_(\n  sets^#*expr.Expr_IdentExpr#.equivalent(\n    []^#*expr.Expr_ListExpr#,\n    [\n      1^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.equivalent([], [1])\n | .^\nERROR: \u003cinput\u003e:1:17: undeclared reference to 'equivalent' (in container '')\n | !sets.equivalent([], [1])\n | ................^",
+            },
+            {
+              original: {
+                name: "single_equal",
+                expr: "sets.equivalent([1], [1])",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.equivalent(\n  [\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.equivalent([1], [1])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'equivalent' (in container '')\n | sets.equivalent([1], [1])\n | ...............^",
+            },
+            {
+              original: {
+                name: "single_not_equal",
+                expr: "!sets.equivalent([1], [2])",
+              },
+              ast: "!_(\n  sets^#*expr.Expr_IdentExpr#.equivalent(\n    [\n      1^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      2^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.equivalent([1], [2])\n | .^\nERROR: \u003cinput\u003e:1:17: undeclared reference to 'equivalent' (in container '')\n | !sets.equivalent([1], [2])\n | ................^",
+            },
+            {
+              original: {
+                name: "duplicates_right",
+                expr: "sets.equivalent([1], [1, 1])",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.equivalent(\n  [\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    1^#*expr.Constant_Int64Value#,\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.equivalent([1], [1, 1])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'equivalent' (in container '')\n | sets.equivalent([1], [1, 1])\n | ...............^",
+            },
+            {
+              original: {
+                name: "duplicates_left",
+                expr: "sets.equivalent([1, 1], [1])",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.equivalent(\n  [\n    1^#*expr.Constant_Int64Value#,\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.equivalent([1, 1], [1])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'equivalent' (in container '')\n | sets.equivalent([1, 1], [1])\n | ...............^",
+            },
+            {
+              original: {
+                name: "duplicates_both_reordered",
+                expr: "sets.equivalent([1, 1, 2], [2, 2, 1])",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.equivalent(\n  [\n    1^#*expr.Constant_Int64Value#,\n    1^#*expr.Constant_Int64Value#,\n    2^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    2^#*expr.Constant_Int64Value#,\n    2^#*expr.Constant_Int64Value#,\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.equivalent([1, 1, 2], [2, 2, 1])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'equivalent' (in container '')\n | sets.equivalent([1, 1, 2], [2, 2, 1])\n | ...............^",
+            },
+            {
+              original: {
+                name: "strict_superset_left",
+                expr: "!sets.equivalent([2, 1], [1])",
+              },
+              ast: "!_(\n  sets^#*expr.Expr_IdentExpr#.equivalent(\n    [\n      2^#*expr.Constant_Int64Value#,\n      1^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      1^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.equivalent([2, 1], [1])\n | .^\nERROR: \u003cinput\u003e:1:17: undeclared reference to 'equivalent' (in container '')\n | !sets.equivalent([2, 1], [1])\n | ................^",
+            },
+            {
+              original: {
+                name: "strict_subset_left",
+                expr: "!sets.equivalent([1], [1, 2])",
+              },
+              ast: "!_(\n  sets^#*expr.Expr_IdentExpr#.equivalent(\n    [\n      1^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      1^#*expr.Constant_Int64Value#,\n      2^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.equivalent([1], [1, 2])\n | .^\nERROR: \u003cinput\u003e:1:17: undeclared reference to 'equivalent' (in container '')\n | !sets.equivalent([1], [1, 2])\n | ................^",
+            },
+            {
+              original: {
+                name: "heterogeneous_numeric_single",
+                expr: "sets.equivalent([1], [1u, 1.0])",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.equivalent(\n  [\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    1u^#*expr.Constant_Uint64Value#,\n    1^#*expr.Constant_DoubleValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.equivalent([1], [1u, 1.0])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'equivalent' (in container '')\n | sets.equivalent([1], [1u, 1.0])\n | ...............^",
+            },
+            {
+              original: {
+                name: "heterogeneous_numeric_reordered",
+                expr: "sets.equivalent([1, 2, 3], [3u, 2.0, 1])",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.equivalent(\n  [\n    1^#*expr.Constant_Int64Value#,\n    2^#*expr.Constant_Int64Value#,\n    3^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    3u^#*expr.Constant_Uint64Value#,\n    2^#*expr.Constant_DoubleValue#,\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.equivalent([1, 2, 3], [3u, 2.0, 1])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'equivalent' (in container '')\n | sets.equivalent([1, 2, 3], [3u, 2.0, 1])\n | ...............^",
+            },
+            {
+              original: {
+                name: "heterogeneous_numeric_missing_element",
+                expr: "!sets.equivalent([1, 2], [2u, 2, 2.0])",
+              },
+              ast: "!_(\n  sets^#*expr.Expr_IdentExpr#.equivalent(\n    [\n      1^#*expr.Constant_Int64Value#,\n      2^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      2u^#*expr.Constant_Uint64Value#,\n      2^#*expr.Constant_Int64Value#,\n      2^#*expr.Constant_DoubleValue#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.equivalent([1, 2], [2u, 2, 2.0])\n | .^\nERROR: \u003cinput\u003e:1:17: undeclared reference to 'equivalent' (in container '')\n | !sets.equivalent([1, 2], [2u, 2, 2.0])\n | ................^",
+            },
+            {
+              original: {
+                name: "heterogeneous_numeric_fractional_false",
+                expr: "!sets.equivalent([1, 2], [1u, 2, 2.3])",
+              },
+              ast: "!_(\n  sets^#*expr.Expr_IdentExpr#.equivalent(\n    [\n      1^#*expr.Constant_Int64Value#,\n      2^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      1u^#*expr.Constant_Uint64Value#,\n      2^#*expr.Constant_Int64Value#,\n      2.3^#*expr.Constant_DoubleValue#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.equivalent([1, 2], [1u, 2, 2.3])\n | .^\nERROR: \u003cinput\u003e:1:17: undeclared reference to 'equivalent' (in container '')\n | !sets.equivalent([1, 2], [1u, 2, 2.3])\n | ................^",
+            },
+            {
+              original: {
+                name: "numeric_negatives",
+                expr: "sets.equivalent([-1, -9223372036854775808], [-9223372036854775808, -1.0])",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.equivalent(\n  [\n    -1^#*expr.Constant_Int64Value#,\n    -9223372036854775808^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    -9223372036854775808^#*expr.Constant_Int64Value#,\n    -1^#*expr.Constant_DoubleValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.equivalent([-1, -9223372036854775808], [-9223372036854775808, -1.0])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'equivalent' (in container '')\n | sets.equivalent([-1, -9223372036854775808], [-9223372036854775808, -1.0])\n | ...............^",
+            },
+            {
+              original: {
+                name: "numeric_negatives_and_uint_false",
+                expr: "!sets.equivalent([-1, -1.0], [18446744073709551615u])",
+              },
+              ast: "!_(\n  sets^#*expr.Expr_IdentExpr#.equivalent(\n    [\n      -1^#*expr.Constant_Int64Value#,\n      -1^#*expr.Constant_DoubleValue#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      18446744073709551615u^#*expr.Constant_Uint64Value#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.equivalent([-1, -1.0], [18446744073709551615u])\n | .^\nERROR: \u003cinput\u003e:1:17: undeclared reference to 'equivalent' (in container '')\n | !sets.equivalent([-1, -1.0], [18446744073709551615u])\n | ................^",
+            },
+            {
+              original: {
+                name: "numeric_uint64_max",
+                expr: "sets.equivalent([18446744073709551615u], [18446744073709551615u, 18446744073709551615u])",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.equivalent(\n  [\n    18446744073709551615u^#*expr.Constant_Uint64Value#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    18446744073709551615u^#*expr.Constant_Uint64Value#,\n    18446744073709551615u^#*expr.Constant_Uint64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.equivalent([18446744073709551615u], [18446744073709551615u, 18446744073709551615u])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'equivalent' (in container '')\n | sets.equivalent([18446744073709551615u], [18446744073709551615u, 18446744073709551615u])\n | ...............^",
+            },
+            {
+              original: {
+                name: "numeric_uint64_max_false",
+                expr: "!sets.equivalent([18446744073709551615u], [-1, 9223372036854775807, 18446744073709590000.0])",
+              },
+              ast: "!_(\n  sets^#*expr.Expr_IdentExpr#.equivalent(\n    [\n      18446744073709551615u^#*expr.Constant_Uint64Value#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      -1^#*expr.Constant_Int64Value#,\n      9223372036854775807^#*expr.Constant_Int64Value#,\n      1.844674407370959e+19^#*expr.Constant_DoubleValue#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.equivalent([18446744073709551615u], [-1, 9223372036854775807, 18446744073709590000.0])\n | .^\nERROR: \u003cinput\u003e:1:17: undeclared reference to 'equivalent' (in container '')\n | !sets.equivalent([18446744073709551615u], [-1, 9223372036854775807, 18446744073709590000.0])\n | ................^",
+            },
+            {
+              original: {
+                name: "double_nan_false",
+                expr: "!sets.equivalent([double('NaN')], [double('NaN')])",
+              },
+              ast: '!_(\n  sets^#*expr.Expr_IdentExpr#.equivalent(\n    [\n      double(\n        "NaN"^#*expr.Constant_StringValue#\n      )^#*expr.Expr_CallExpr#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      double(\n        "NaN"^#*expr.Constant_StringValue#\n      )^#*expr.Expr_CallExpr#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.equivalent([double('NaN')], [double('NaN')])\n | .^\nERROR: \u003cinput\u003e:1:17: undeclared reference to 'equivalent' (in container '')\n | !sets.equivalent([double('NaN')], [double('NaN')])\n | ................^",
+            },
+            {
+              original: {
+                name: "double_inf",
+                expr: "sets.equivalent([double('Infinity'), double('-Infinity')], [double('-Infinity'), double('Infinity')])",
+              },
+              ast: 'sets^#*expr.Expr_IdentExpr#.equivalent(\n  [\n    double(\n      "Infinity"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#,\n    double(\n      "-Infinity"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    double(\n      "-Infinity"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#,\n    double(\n      "Infinity"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.equivalent([double('Infinity'), double('-Infinity')], [double('-Infinity'), double('Infinity')])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'equivalent' (in container '')\n | sets.equivalent([double('Infinity'), double('-Infinity')], [double('-Infinity'), double('Infinity')])\n | ...............^",
+            },
+            {
+              original: {
+                name: "double_inf_false",
+                expr: "!sets.equivalent([double('Infinity')], [double('-Infinity')])",
+              },
+              ast: '!_(\n  sets^#*expr.Expr_IdentExpr#.equivalent(\n    [\n      double(\n        "Infinity"^#*expr.Constant_StringValue#\n      )^#*expr.Expr_CallExpr#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      double(\n        "-Infinity"^#*expr.Constant_StringValue#\n      )^#*expr.Expr_CallExpr#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.equivalent([double('Infinity')], [double('-Infinity')])\n | .^\nERROR: \u003cinput\u003e:1:17: undeclared reference to 'equivalent' (in container '')\n | !sets.equivalent([double('Infinity')], [double('-Infinity')])\n | ................^",
+            },
+            {
+              original: {
+                name: "strings",
+                expr: "sets.equivalent(['foo', 'bar'], ['bar', 'foo'])",
+              },
+              ast: 'sets^#*expr.Expr_IdentExpr#.equivalent(\n  [\n    "foo"^#*expr.Constant_StringValue#,\n    "bar"^#*expr.Constant_StringValue#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    "bar"^#*expr.Constant_StringValue#,\n    "foo"^#*expr.Constant_StringValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.equivalent(['foo', 'bar'], ['bar', 'foo'])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'equivalent' (in container '')\n | sets.equivalent(['foo', 'bar'], ['bar', 'foo'])\n | ...............^",
+            },
+            {
+              original: {
+                name: "strings_false",
+                expr: "!sets.equivalent(['foo'], ['bar'])",
+              },
+              ast: '!_(\n  sets^#*expr.Expr_IdentExpr#.equivalent(\n    [\n      "foo"^#*expr.Constant_StringValue#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      "bar"^#*expr.Constant_StringValue#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.equivalent(['foo'], ['bar'])\n | .^\nERROR: \u003cinput\u003e:1:17: undeclared reference to 'equivalent' (in container '')\n | !sets.equivalent(['foo'], ['bar'])\n | ................^",
+            },
+            {
+              original: {
+                name: "bools",
+                expr: "sets.equivalent([false, true], [true, false])",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.equivalent(\n  [\n    false^#*expr.Constant_BoolValue#,\n    true^#*expr.Constant_BoolValue#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    true^#*expr.Constant_BoolValue#,\n    false^#*expr.Constant_BoolValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.equivalent([false, true], [true, false])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'equivalent' (in container '')\n | sets.equivalent([false, true], [true, false])\n | ...............^",
+            },
+            {
+              original: {
+                name: "bools_false",
+                expr: "!sets.equivalent([true], [false])",
+              },
+              ast: "!_(\n  sets^#*expr.Expr_IdentExpr#.equivalent(\n    [\n      true^#*expr.Constant_BoolValue#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      false^#*expr.Constant_BoolValue#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.equivalent([true], [false])\n | .^\nERROR: \u003cinput\u003e:1:17: undeclared reference to 'equivalent' (in container '')\n | !sets.equivalent([true], [false])\n | ................^",
+            },
+            {
+              original: {
+                name: "bytes",
+                expr: "sets.equivalent([b'foo', b'bar'], [b'bar', b'foo'])",
+              },
+              ast: 'sets^#*expr.Expr_IdentExpr#.equivalent(\n  [\n    b"foo"^#*expr.Constant_BytesValue#,\n    b"bar"^#*expr.Constant_BytesValue#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    b"bar"^#*expr.Constant_BytesValue#,\n    b"foo"^#*expr.Constant_BytesValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.equivalent([b'foo', b'bar'], [b'bar', b'foo'])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'equivalent' (in container '')\n | sets.equivalent([b'foo', b'bar'], [b'bar', b'foo'])\n | ...............^",
+            },
+            {
+              original: {
+                name: "nulls",
+                expr: "sets.equivalent([null], [null, null])",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.equivalent(\n  [\n    null^#*expr.Constant_NullValue#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    null^#*expr.Constant_NullValue#,\n    null^#*expr.Constant_NullValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.equivalent([null], [null, null])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'equivalent' (in container '')\n | sets.equivalent([null], [null, null])\n | ...............^",
+            },
+            {
+              original: {
+                name: "durations",
+                expr: "sets.equivalent([duration('0s'), duration('1s')], [duration('1s'), duration('0s')])",
+              },
+              ast: 'sets^#*expr.Expr_IdentExpr#.equivalent(\n  [\n    duration(\n      "0s"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#,\n    duration(\n      "1s"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    duration(\n      "1s"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#,\n    duration(\n      "0s"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.equivalent([duration('0s'), duration('1s')], [duration('1s'), duration('0s')])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'equivalent' (in container '')\n | sets.equivalent([duration('0s'), duration('1s')], [duration('1s'), duration('0s')])\n | ...............^",
+            },
+            {
+              original: {
+                name: "timestamps",
+                expr: "sets.equivalent([timestamp('1970-01-01T00:00:00Z'), timestamp('1970-01-01T00:00:01Z')], [timestamp('1970-01-01T00:00:01Z'), timestamp('1970-01-01T00:00:00Z')])",
+              },
+              ast: 'sets^#*expr.Expr_IdentExpr#.equivalent(\n  [\n    timestamp(\n      "1970-01-01T00:00:00Z"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#,\n    timestamp(\n      "1970-01-01T00:00:01Z"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    timestamp(\n      "1970-01-01T00:00:01Z"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#,\n    timestamp(\n      "1970-01-01T00:00:00Z"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.equivalent([timestamp('1970-01-01T00:00:00Z'), timestamp('1970-01-01T00:00:01Z')], [timestamp('1970-01-01T00:00:01Z'), timestamp('1970-01-01T00:00:00Z')])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'equivalent' (in container '')\n | sets.equivalent([timestamp('1970-01-01T00:00:00Z'), timestamp('1970-01-01T00:00:01Z')], [timestamp('1970-01-01T00:00:01Z'), timestamp('1970-01-01T00:00:00Z')])\n | ...............^",
+            },
+            {
+              original: {
+                name: "nested_lists",
+                expr: "sets.equivalent([[1.0], [2, 3]], [[1], [2, 3.0]])",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.equivalent(\n  [\n    [\n      1^#*expr.Constant_DoubleValue#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      2^#*expr.Constant_Int64Value#,\n      3^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    [\n      1^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      2^#*expr.Constant_Int64Value#,\n      3^#*expr.Constant_DoubleValue#\n    ]^#*expr.Expr_ListExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.equivalent([[1.0], [2, 3]], [[1], [2, 3.0]])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'equivalent' (in container '')\n | sets.equivalent([[1.0], [2, 3]], [[1], [2, 3.0]])\n | ...............^",
+            },
+            {
+              original: {
+                name: "nested_lists_order_matters",
+                expr: "!sets.equivalent([[false, true]], [[true, false]])",
+              },
+              ast: "!_(\n  sets^#*expr.Expr_IdentExpr#.equivalent(\n    [\n      [\n        false^#*expr.Constant_BoolValue#,\n        true^#*expr.Constant_BoolValue#\n      ]^#*expr.Expr_ListExpr#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      [\n        true^#*expr.Constant_BoolValue#,\n        false^#*expr.Constant_BoolValue#\n      ]^#*expr.Expr_ListExpr#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.equivalent([[false, true]], [[true, false]])\n | .^\nERROR: \u003cinput\u003e:1:17: undeclared reference to 'equivalent' (in container '')\n | !sets.equivalent([[false, true]], [[true, false]])\n | ................^",
+            },
+            {
+              original: {
+                name: "maps",
+                expr: "sets.equivalent([{'foo': true, 'bar': false}], [{'bar': false, 'foo': true}])",
+              },
+              ast: 'sets^#*expr.Expr_IdentExpr#.equivalent(\n  [\n    {\n      "foo"^#*expr.Constant_StringValue#:true^#*expr.Constant_BoolValue#^#*expr.Expr_CreateStruct_Entry#,\n      "bar"^#*expr.Constant_StringValue#:false^#*expr.Constant_BoolValue#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    {\n      "bar"^#*expr.Constant_StringValue#:false^#*expr.Constant_BoolValue#^#*expr.Expr_CreateStruct_Entry#,\n      "foo"^#*expr.Constant_StringValue#:true^#*expr.Constant_BoolValue#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.equivalent([{'foo': true, 'bar': false}], [{'bar': false, 'foo': true}])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'equivalent' (in container '')\n | sets.equivalent([{'foo': true, 'bar': false}], [{'bar': false, 'foo': true}])\n | ...............^",
+            },
+            {
+              original: {
+                name: "maps_heterogeneous_numeric",
+                expr: "sets.equivalent([{1: 1}], [{1: 1u}, {1: 1.0}])",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.equivalent(\n  [\n    {\n      1^#*expr.Constant_Int64Value#:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    {\n      1^#*expr.Constant_Int64Value#:1u^#*expr.Constant_Uint64Value#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#,\n    {\n      1^#*expr.Constant_Int64Value#:1^#*expr.Constant_DoubleValue#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.equivalent([{1: 1}], [{1: 1u}, {1: 1.0}])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'equivalent' (in container '')\n | sets.equivalent([{1: 1}], [{1: 1u}, {1: 1.0}])\n | ...............^",
+            },
+            {
+              original: {
+                name: "maps_heterogeneous_keys",
+                expr: "sets.equivalent([{'a': 1, 1: 2, 2u: 3, true: 4}], [{true: 4, 2u: 3.0, 1: 2u, 'a': 1.0}])",
+              },
+              ast: 'sets^#*expr.Expr_IdentExpr#.equivalent(\n  [\n    {\n      "a"^#*expr.Constant_StringValue#:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n      1^#*expr.Constant_Int64Value#:2^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n      2u^#*expr.Constant_Uint64Value#:3^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n      true^#*expr.Constant_BoolValue#:4^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    {\n      true^#*expr.Constant_BoolValue#:4^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n      2u^#*expr.Constant_Uint64Value#:3^#*expr.Constant_DoubleValue#^#*expr.Expr_CreateStruct_Entry#,\n      1^#*expr.Constant_Int64Value#:2u^#*expr.Constant_Uint64Value#^#*expr.Expr_CreateStruct_Entry#,\n      "a"^#*expr.Constant_StringValue#:1^#*expr.Constant_DoubleValue#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.equivalent([{'a': 1, 1: 2, 2u: 3, true: 4}], [{true: 4, 2u: 3.0, 1: 2u, 'a': 1.0}])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'equivalent' (in container '')\n | sets.equivalent([{'a': 1, 1: 2, 2u: 3, true: 4}], [{true: 4, 2u: 3.0, 1: 2u, 'a': 1.0}])\n | ...............^",
+            },
+            {
+              original: {
+                name: "maps_heterogeneous_keys_false",
+                expr: "!sets.equivalent([{'a': 1, 1: 2}], [{'a': 1, '1': 2}])",
+              },
+              ast: '!_(\n  sets^#*expr.Expr_IdentExpr#.equivalent(\n    [\n      {\n        "a"^#*expr.Constant_StringValue#:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n        1^#*expr.Constant_Int64Value#:2^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n      }^#*expr.Expr_StructExpr#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      {\n        "a"^#*expr.Constant_StringValue#:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n        "1"^#*expr.Constant_StringValue#:2^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n      }^#*expr.Expr_StructExpr#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.equivalent([{'a': 1, 1: 2}], [{'a': 1, '1': 2}])\n | .^\nERROR: \u003cinput\u003e:1:17: undeclared reference to 'equivalent' (in container '')\n | !sets.equivalent([{'a': 1, 1: 2}], [{'a': 1, '1': 2}])\n | ................^",
+            },
+            {
+              original: {
+                name: "proto_wrappers",
+                expr: "sets.equivalent([TestAllTypes{single_int64_wrapper: 1}.single_int64_wrapper, TestAllTypes{}.single_int64_wrapper], [null, 1u, 1.0])",
+                container: "cel.expr.conformance.proto3",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.equivalent(\n  [\n    TestAllTypes{\n      single_int64_wrapper:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#.single_int64_wrapper^#*expr.Expr_SelectExpr#,\n    TestAllTypes{}^#*expr.Expr_StructExpr#.single_int64_wrapper^#*expr.Expr_SelectExpr#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    null^#*expr.Constant_NullValue#,\n    1u^#*expr.Constant_Uint64Value#,\n    1^#*expr.Constant_DoubleValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container 'cel.expr.conformance.proto3')\n | sets.equivalent([TestAllTypes{single_int64_wrapper: 1}.single_int64_wrapper, TestAllTypes{}.single_int64_wrapper], [null, 1u, 1.0])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'equivalent' (in container 'cel.expr.conformance.proto3')\n | sets.equivalent([TestAllTypes{single_int64_wrapper: 1}.single_int64_wrapper, TestAllTypes{}.single_int64_wrapper], [null, 1u, 1.0])\n | ...............^",
+            },
+            {
+              original: {
+                name: "proto_wrappers_messages",
+                expr: "sets.equivalent([google.protobuf.Int64Value{value: 1}, google.protobuf.Int64Value{}], [0, 1.0])",
+                container: "cel.expr.conformance.proto3",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.equivalent(\n  [\n    google.protobuf.Int64Value{\n      value:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#,\n    google.protobuf.Int64Value{}^#*expr.Expr_StructExpr#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    0^#*expr.Constant_Int64Value#,\n    1^#*expr.Constant_DoubleValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container 'cel.expr.conformance.proto3')\n | sets.equivalent([google.protobuf.Int64Value{value: 1}, google.protobuf.Int64Value{}], [0, 1.0])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'equivalent' (in container 'cel.expr.conformance.proto3')\n | sets.equivalent([google.protobuf.Int64Value{value: 1}, google.protobuf.Int64Value{}], [0, 1.0])\n | ...............^",
+            },
+            {
+              original: {
+                name: "proto_wrappers_null_not_default_false",
+                expr: "!sets.equivalent([TestAllTypes{}.single_int64_wrapper], [0])",
+                container: "cel.expr.conformance.proto3",
+              },
+              ast: "!_(\n  sets^#*expr.Expr_IdentExpr#.equivalent(\n    [\n      TestAllTypes{}^#*expr.Expr_StructExpr#.single_int64_wrapper^#*expr.Expr_SelectExpr#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      0^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container 'cel.expr.conformance.proto3')\n | !sets.equivalent([TestAllTypes{}.single_int64_wrapper], [0])\n | .^\nERROR: \u003cinput\u003e:1:17: undeclared reference to 'equivalent' (in container 'cel.expr.conformance.proto3')\n | !sets.equivalent([TestAllTypes{}.single_int64_wrapper], [0])\n | ................^",
+            },
+            {
+              original: {
+                name: "proto_messages",
+                expr: "sets.equivalent([TestAllTypes{single_int64: 1, single_uint64: 2u}, TestAllTypes{single_int64: 1, single_uint64: 2u}], [TestAllTypes{single_int64: 1, single_uint64: 2u}])",
+                container: "cel.expr.conformance.proto3",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.equivalent(\n  [\n    TestAllTypes{\n      single_int64:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n      single_uint64:2u^#*expr.Constant_Uint64Value#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#,\n    TestAllTypes{\n      single_int64:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n      single_uint64:2u^#*expr.Constant_Uint64Value#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    TestAllTypes{\n      single_int64:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n      single_uint64:2u^#*expr.Constant_Uint64Value#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container 'cel.expr.conformance.proto3')\n | sets.equivalent([TestAllTypes{single_int64: 1, single_uint64: 2u}, TestAllTypes{single_int64: 1, single_uint64: 2u}], [TestAllTypes{single_int64: 1, single_uint64: 2u}])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'equivalent' (in container 'cel.expr.conformance.proto3')\n | sets.equivalent([TestAllTypes{single_int64: 1, single_uint64: 2u}, TestAllTypes{single_int64: 1, single_uint64: 2u}], [TestAllTypes{single_int64: 1, single_uint64: 2u}])\n | ...............^",
+            },
+            {
+              original: {
+                name: "proto_messages_false",
+                expr: "!sets.equivalent([TestAllTypes{single_int64: 1, single_uint64: 2u}], [TestAllTypes{single_int64: 2, single_uint64: 3u}])",
+                container: "cel.expr.conformance.proto3",
+              },
+              ast: "!_(\n  sets^#*expr.Expr_IdentExpr#.equivalent(\n    [\n      TestAllTypes{\n        single_int64:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n        single_uint64:2u^#*expr.Constant_Uint64Value#^#*expr.Expr_CreateStruct_Entry#\n      }^#*expr.Expr_StructExpr#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      TestAllTypes{\n        single_int64:2^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n        single_uint64:3u^#*expr.Constant_Uint64Value#^#*expr.Expr_CreateStruct_Entry#\n      }^#*expr.Expr_StructExpr#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container 'cel.expr.conformance.proto3')\n | !sets.equivalent([TestAllTypes{single_int64: 1, single_uint64: 2u}], [TestAllTypes{single_int64: 2, single_uint64: 3u}])\n | .^\nERROR: \u003cinput\u003e:1:17: undeclared reference to 'equivalent' (in container 'cel.expr.conformance.proto3')\n | !sets.equivalent([TestAllTypes{single_int64: 1, single_uint64: 2u}], [TestAllTypes{single_int64: 2, single_uint64: 3u}])\n | ................^",
+            },
+          ],
+        },
+        {
+          name: "intersects",
+          tests: [
+            {
+              original: {
+                name: "empty_empty",
+                expr: "!sets.intersects([], [])",
+              },
+              ast: "!_(\n  sets^#*expr.Expr_IdentExpr#.intersects(\n    []^#*expr.Expr_ListExpr#,\n    []^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.intersects([], [])\n | .^\nERROR: \u003cinput\u003e:1:17: undeclared reference to 'intersects' (in container '')\n | !sets.intersects([], [])\n | ................^",
+            },
+            {
+              original: {
+                name: "nonempty_empty",
+                expr: "!sets.intersects([1], [])",
+              },
+              ast: "!_(\n  sets^#*expr.Expr_IdentExpr#.intersects(\n    [\n      1^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#,\n    []^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.intersects([1], [])\n | .^\nERROR: \u003cinput\u003e:1:17: undeclared reference to 'intersects' (in container '')\n | !sets.intersects([1], [])\n | ................^",
+            },
+            {
+              original: {
+                name: "empty_nonempty",
+                expr: "!sets.intersects([], [1])",
+              },
+              ast: "!_(\n  sets^#*expr.Expr_IdentExpr#.intersects(\n    []^#*expr.Expr_ListExpr#,\n    [\n      1^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.intersects([], [1])\n | .^\nERROR: \u003cinput\u003e:1:17: undeclared reference to 'intersects' (in container '')\n | !sets.intersects([], [1])\n | ................^",
+            },
+            {
+              original: {
+                name: "single_equal",
+                expr: "sets.intersects([1], [1])",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.intersects(\n  [\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.intersects([1], [1])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'intersects' (in container '')\n | sets.intersects([1], [1])\n | ...............^",
+            },
+            {
+              original: {
+                name: "single_not_equal",
+                expr: "!sets.intersects([1], [2])",
+              },
+              ast: "!_(\n  sets^#*expr.Expr_IdentExpr#.intersects(\n    [\n      1^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      2^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.intersects([1], [2])\n | .^\nERROR: \u003cinput\u003e:1:17: undeclared reference to 'intersects' (in container '')\n | !sets.intersects([1], [2])\n | ................^",
+            },
+            {
+              original: {
+                name: "duplicates_right",
+                expr: "sets.intersects([1], [1, 1])",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.intersects(\n  [\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    1^#*expr.Constant_Int64Value#,\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.intersects([1], [1, 1])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'intersects' (in container '')\n | sets.intersects([1], [1, 1])\n | ...............^",
+            },
+            {
+              original: {
+                name: "duplicates_left",
+                expr: "sets.intersects([1, 1], [1])",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.intersects(\n  [\n    1^#*expr.Constant_Int64Value#,\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.intersects([1, 1], [1])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'intersects' (in container '')\n | sets.intersects([1, 1], [1])\n | ...............^",
+            },
+            {
+              original: {
+                name: "overlap",
+                expr: "sets.intersects([1], [1, 2])",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.intersects(\n  [\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    1^#*expr.Constant_Int64Value#,\n    2^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.intersects([1], [1, 2])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'intersects' (in container '')\n | sets.intersects([1], [1, 2])\n | ...............^",
+            },
+            {
+              original: {
+                name: "disjoint",
+                expr: "!sets.intersects([1, 3], [2, 4])",
+              },
+              ast: "!_(\n  sets^#*expr.Expr_IdentExpr#.intersects(\n    [\n      1^#*expr.Constant_Int64Value#,\n      3^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      2^#*expr.Constant_Int64Value#,\n      4^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.intersects([1, 3], [2, 4])\n | .^\nERROR: \u003cinput\u003e:1:17: undeclared reference to 'intersects' (in container '')\n | !sets.intersects([1, 3], [2, 4])\n | ................^",
+            },
+            {
+              original: {
+                name: "heterogeneous_numeric",
+                expr: "sets.intersects([1], [1.0, 2])",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.intersects(\n  [\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    1^#*expr.Constant_DoubleValue#,\n    2^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.intersects([1], [1.0, 2])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'intersects' (in container '')\n | sets.intersects([1], [1.0, 2])\n | ...............^",
+            },
+            {
+              original: {
+                name: "heterogeneous_numeric_multiple",
+                expr: "sets.intersects([1, 2], [2u, 2, 2.0])",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.intersects(\n  [\n    1^#*expr.Constant_Int64Value#,\n    2^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    2u^#*expr.Constant_Uint64Value#,\n    2^#*expr.Constant_Int64Value#,\n    2^#*expr.Constant_DoubleValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.intersects([1, 2], [2u, 2, 2.0])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'intersects' (in container '')\n | sets.intersects([1, 2], [2u, 2, 2.0])\n | ...............^",
+            },
+            {
+              original: {
+                name: "heterogeneous_numeric_with_fractional",
+                expr: "sets.intersects([1, 2], [1u, 2, 2.3])",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.intersects(\n  [\n    1^#*expr.Constant_Int64Value#,\n    2^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    1u^#*expr.Constant_Uint64Value#,\n    2^#*expr.Constant_Int64Value#,\n    2.3^#*expr.Constant_DoubleValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.intersects([1, 2], [1u, 2, 2.3])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'intersects' (in container '')\n | sets.intersects([1, 2], [1u, 2, 2.3])\n | ...............^",
+            },
+            {
+              original: {
+                name: "heterogeneous_numeric_false",
+                expr: "!sets.intersects([1], [1.1, 2u])",
+              },
+              ast: "!_(\n  sets^#*expr.Expr_IdentExpr#.intersects(\n    [\n      1^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      1.1^#*expr.Constant_DoubleValue#,\n      2u^#*expr.Constant_Uint64Value#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.intersects([1], [1.1, 2u])\n | .^\nERROR: \u003cinput\u003e:1:17: undeclared reference to 'intersects' (in container '')\n | !sets.intersects([1], [1.1, 2u])\n | ................^",
+            },
+            {
+              original: {
+                name: "numeric_negatives",
+                expr: "sets.intersects([-1, -9223372036854775808], [-1.0, 1])",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.intersects(\n  [\n    -1^#*expr.Constant_Int64Value#,\n    -9223372036854775808^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    -1^#*expr.Constant_DoubleValue#,\n    1^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.intersects([-1, -9223372036854775808], [-1.0, 1])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'intersects' (in container '')\n | sets.intersects([-1, -9223372036854775808], [-1.0, 1])\n | ...............^",
+            },
+            {
+              original: {
+                name: "numeric_negatives_and_uint_false",
+                expr: "!sets.intersects([-1, -9223372036854775808], [18446744073709551615u, 0u, 1])",
+              },
+              ast: "!_(\n  sets^#*expr.Expr_IdentExpr#.intersects(\n    [\n      -1^#*expr.Constant_Int64Value#,\n      -9223372036854775808^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      18446744073709551615u^#*expr.Constant_Uint64Value#,\n      0u^#*expr.Constant_Uint64Value#,\n      1^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.intersects([-1, -9223372036854775808], [18446744073709551615u, 0u, 1])\n | .^\nERROR: \u003cinput\u003e:1:17: undeclared reference to 'intersects' (in container '')\n | !sets.intersects([-1, -9223372036854775808], [18446744073709551615u, 0u, 1])\n | ................^",
+            },
+            {
+              original: {
+                name: "numeric_uint64_max",
+                expr: "sets.intersects([18446744073709551615u], [0u, 18446744073709551615u])",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.intersects(\n  [\n    18446744073709551615u^#*expr.Constant_Uint64Value#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    0u^#*expr.Constant_Uint64Value#,\n    18446744073709551615u^#*expr.Constant_Uint64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.intersects([18446744073709551615u], [0u, 18446744073709551615u])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'intersects' (in container '')\n | sets.intersects([18446744073709551615u], [0u, 18446744073709551615u])\n | ...............^",
+            },
+            {
+              original: {
+                name: "numeric_uint64_max_false",
+                expr: "!sets.intersects([18446744073709551615u], [-1, 9223372036854775807, 18446744073709590000.0])",
+              },
+              ast: "!_(\n  sets^#*expr.Expr_IdentExpr#.intersects(\n    [\n      18446744073709551615u^#*expr.Constant_Uint64Value#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      -1^#*expr.Constant_Int64Value#,\n      9223372036854775807^#*expr.Constant_Int64Value#,\n      1.844674407370959e+19^#*expr.Constant_DoubleValue#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.intersects([18446744073709551615u], [-1, 9223372036854775807, 18446744073709590000.0])\n | .^\nERROR: \u003cinput\u003e:1:17: undeclared reference to 'intersects' (in container '')\n | !sets.intersects([18446744073709551615u], [-1, 9223372036854775807, 18446744073709590000.0])\n | ................^",
+            },
+            {
+              original: {
+                name: "double_nan_false",
+                expr: "!sets.intersects([double('NaN')], [double('NaN')])",
+              },
+              ast: '!_(\n  sets^#*expr.Expr_IdentExpr#.intersects(\n    [\n      double(\n        "NaN"^#*expr.Constant_StringValue#\n      )^#*expr.Expr_CallExpr#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      double(\n        "NaN"^#*expr.Constant_StringValue#\n      )^#*expr.Expr_CallExpr#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.intersects([double('NaN')], [double('NaN')])\n | .^\nERROR: \u003cinput\u003e:1:17: undeclared reference to 'intersects' (in container '')\n | !sets.intersects([double('NaN')], [double('NaN')])\n | ................^",
+            },
+            {
+              original: {
+                name: "double_inf",
+                expr: "sets.intersects([double('Infinity'), 1.0], [double('Infinity'), double('-Infinity')])",
+              },
+              ast: 'sets^#*expr.Expr_IdentExpr#.intersects(\n  [\n    double(\n      "Infinity"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#,\n    1^#*expr.Constant_DoubleValue#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    double(\n      "Infinity"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#,\n    double(\n      "-Infinity"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.intersects([double('Infinity'), 1.0], [double('Infinity'), double('-Infinity')])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'intersects' (in container '')\n | sets.intersects([double('Infinity'), 1.0], [double('Infinity'), double('-Infinity')])\n | ...............^",
+            },
+            {
+              original: {
+                name: "double_inf_false",
+                expr: "!sets.intersects([double('Infinity')], [double('-Infinity'), 9223372036854775807, 18446744073709551615u])",
+              },
+              ast: '!_(\n  sets^#*expr.Expr_IdentExpr#.intersects(\n    [\n      double(\n        "Infinity"^#*expr.Constant_StringValue#\n      )^#*expr.Expr_CallExpr#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      double(\n        "-Infinity"^#*expr.Constant_StringValue#\n      )^#*expr.Expr_CallExpr#,\n      9223372036854775807^#*expr.Constant_Int64Value#,\n      18446744073709551615u^#*expr.Constant_Uint64Value#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.intersects([double('Infinity')], [double('-Infinity'), 9223372036854775807, 18446744073709551615u])\n | .^\nERROR: \u003cinput\u003e:1:17: undeclared reference to 'intersects' (in container '')\n | !sets.intersects([double('Infinity')], [double('-Infinity'), 9223372036854775807, 18446744073709551615u])\n | ................^",
+            },
+            {
+              original: {
+                name: "heterogeneous_types_false",
+                expr: "!sets.intersects([1], ['1', 2])",
+              },
+              ast: '!_(\n  sets^#*expr.Expr_IdentExpr#.intersects(\n    [\n      1^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      "1"^#*expr.Constant_StringValue#,\n      2^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.intersects([1], ['1', 2])\n | .^\nERROR: \u003cinput\u003e:1:17: undeclared reference to 'intersects' (in container '')\n | !sets.intersects([1], ['1', 2])\n | ................^",
+            },
+            {
+              original: {
+                name: "strings",
+                expr: "sets.intersects(['a', 'b'], ['b', 'c'])",
+              },
+              ast: 'sets^#*expr.Expr_IdentExpr#.intersects(\n  [\n    "a"^#*expr.Constant_StringValue#,\n    "b"^#*expr.Constant_StringValue#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    "b"^#*expr.Constant_StringValue#,\n    "c"^#*expr.Constant_StringValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.intersects(['a', 'b'], ['b', 'c'])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'intersects' (in container '')\n | sets.intersects(['a', 'b'], ['b', 'c'])\n | ...............^",
+            },
+            {
+              original: {
+                name: "strings_false",
+                expr: "!sets.intersects(['a', 'b'], ['c', 'd'])",
+              },
+              ast: '!_(\n  sets^#*expr.Expr_IdentExpr#.intersects(\n    [\n      "a"^#*expr.Constant_StringValue#,\n      "b"^#*expr.Constant_StringValue#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      "c"^#*expr.Constant_StringValue#,\n      "d"^#*expr.Constant_StringValue#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.intersects(['a', 'b'], ['c', 'd'])\n | .^\nERROR: \u003cinput\u003e:1:17: undeclared reference to 'intersects' (in container '')\n | !sets.intersects(['a', 'b'], ['c', 'd'])\n | ................^",
+            },
+            {
+              original: {
+                name: "nested_lists",
+                expr: "sets.intersects([[1], [2, 3]], [[1, 2], [2, 3.0]])",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.intersects(\n  [\n    [\n      1^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      2^#*expr.Constant_Int64Value#,\n      3^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    [\n      1^#*expr.Constant_Int64Value#,\n      2^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      2^#*expr.Constant_Int64Value#,\n      3^#*expr.Constant_DoubleValue#\n    ]^#*expr.Expr_ListExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.intersects([[1], [2, 3]], [[1, 2], [2, 3.0]])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'intersects' (in container '')\n | sets.intersects([[1], [2, 3]], [[1, 2], [2, 3.0]])\n | ...............^",
+            },
+            {
+              original: {
+                name: "maps",
+                expr: "sets.intersects([{'a': 'b'}, {'a': 'b'}], [{'a': 'b'}])",
+              },
+              ast: 'sets^#*expr.Expr_IdentExpr#.intersects(\n  [\n    {\n      "a"^#*expr.Constant_StringValue#:"b"^#*expr.Constant_StringValue#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#,\n    {\n      "a"^#*expr.Constant_StringValue#:"b"^#*expr.Constant_StringValue#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    {\n      "a"^#*expr.Constant_StringValue#:"b"^#*expr.Constant_StringValue#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.intersects([{'a': 'b'}, {'a': 'b'}], [{'a': 'b'}])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'intersects' (in container '')\n | sets.intersects([{'a': 'b'}, {'a': 'b'}], [{'a': 'b'}])\n | ...............^",
+            },
+            {
+              original: {
+                name: "maps_heterogeneous_numeric",
+                expr: "sets.intersects([{1: 1}], [{1: 1u}, {1: 1.0}])",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.intersects(\n  [\n    {\n      1^#*expr.Constant_Int64Value#:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    {\n      1^#*expr.Constant_Int64Value#:1u^#*expr.Constant_Uint64Value#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#,\n    {\n      1^#*expr.Constant_Int64Value#:1^#*expr.Constant_DoubleValue#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.intersects([{1: 1}], [{1: 1u}, {1: 1.0}])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'intersects' (in container '')\n | sets.intersects([{1: 1}], [{1: 1u}, {1: 1.0}])\n | ...............^",
+            },
+            {
+              original: {
+                name: "maps_heterogeneous_keys",
+                expr: "sets.intersects([{'a': 1, 1: 2, 2u: 3, true: 4}], [{'b': 5}, {true: 4, 2u: 3.0, 1: 2u, 'a': 1.0}])",
+              },
+              ast: 'sets^#*expr.Expr_IdentExpr#.intersects(\n  [\n    {\n      "a"^#*expr.Constant_StringValue#:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n      1^#*expr.Constant_Int64Value#:2^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n      2u^#*expr.Constant_Uint64Value#:3^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n      true^#*expr.Constant_BoolValue#:4^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    {\n      "b"^#*expr.Constant_StringValue#:5^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#,\n    {\n      true^#*expr.Constant_BoolValue#:4^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n      2u^#*expr.Constant_Uint64Value#:3^#*expr.Constant_DoubleValue#^#*expr.Expr_CreateStruct_Entry#,\n      1^#*expr.Constant_Int64Value#:2u^#*expr.Constant_Uint64Value#^#*expr.Expr_CreateStruct_Entry#,\n      "a"^#*expr.Constant_StringValue#:1^#*expr.Constant_DoubleValue#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container '')\n | sets.intersects([{'a': 1, 1: 2, 2u: 3, true: 4}], [{'b': 5}, {true: 4, 2u: 3.0, 1: 2u, 'a': 1.0}])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'intersects' (in container '')\n | sets.intersects([{'a': 1, 1: 2, 2u: 3, true: 4}], [{'b': 5}, {true: 4, 2u: 3.0, 1: 2u, 'a': 1.0}])\n | ...............^",
+            },
+            {
+              original: {
+                name: "maps_heterogeneous_keys_false",
+                expr: "!sets.intersects([{'a': 1, 1: 2}], [{'a': 1, '1': 2}])",
+              },
+              ast: '!_(\n  sets^#*expr.Expr_IdentExpr#.intersects(\n    [\n      {\n        "a"^#*expr.Constant_StringValue#:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n        1^#*expr.Constant_Int64Value#:2^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n      }^#*expr.Expr_StructExpr#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      {\n        "a"^#*expr.Constant_StringValue#:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n        "1"^#*expr.Constant_StringValue#:2^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n      }^#*expr.Expr_StructExpr#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.intersects([{'a': 1, 1: 2}], [{'a': 1, '1': 2}])\n | .^\nERROR: \u003cinput\u003e:1:17: undeclared reference to 'intersects' (in container '')\n | !sets.intersects([{'a': 1, 1: 2}], [{'a': 1, '1': 2}])\n | ................^",
+            },
+            {
+              original: {
+                name: "maps_false",
+                expr: "!sets.intersects([{'a': 'b'}], [{'c': 'd'}])",
+              },
+              ast: '!_(\n  sets^#*expr.Expr_IdentExpr#.intersects(\n    [\n      {\n        "a"^#*expr.Constant_StringValue#:"b"^#*expr.Constant_StringValue#^#*expr.Expr_CreateStruct_Entry#\n      }^#*expr.Expr_StructExpr#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      {\n        "c"^#*expr.Constant_StringValue#:"d"^#*expr.Constant_StringValue#^#*expr.Expr_CreateStruct_Entry#\n      }^#*expr.Expr_StructExpr#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container '')\n | !sets.intersects([{'a': 'b'}], [{'c': 'd'}])\n | .^\nERROR: \u003cinput\u003e:1:17: undeclared reference to 'intersects' (in container '')\n | !sets.intersects([{'a': 'b'}], [{'c': 'd'}])\n | ................^",
+            },
+            {
+              original: {
+                name: "proto_wrappers",
+                expr: "sets.intersects([TestAllTypes{single_int64_wrapper: 1}.single_int64_wrapper, TestAllTypes{}.single_int64_wrapper], [2, null])",
+                container: "cel.expr.conformance.proto3",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.intersects(\n  [\n    TestAllTypes{\n      single_int64_wrapper:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#.single_int64_wrapper^#*expr.Expr_SelectExpr#,\n    TestAllTypes{}^#*expr.Expr_StructExpr#.single_int64_wrapper^#*expr.Expr_SelectExpr#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    2^#*expr.Constant_Int64Value#,\n    null^#*expr.Constant_NullValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container 'cel.expr.conformance.proto3')\n | sets.intersects([TestAllTypes{single_int64_wrapper: 1}.single_int64_wrapper, TestAllTypes{}.single_int64_wrapper], [2, null])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'intersects' (in container 'cel.expr.conformance.proto3')\n | sets.intersects([TestAllTypes{single_int64_wrapper: 1}.single_int64_wrapper, TestAllTypes{}.single_int64_wrapper], [2, null])\n | ...............^",
+            },
+            {
+              original: {
+                name: "proto_wrappers_messages",
+                expr: "sets.intersects([google.protobuf.Int64Value{value: 1}], [2u, 1.0])",
+                container: "cel.expr.conformance.proto3",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.intersects(\n  [\n    google.protobuf.Int64Value{\n      value:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    2u^#*expr.Constant_Uint64Value#,\n    1^#*expr.Constant_DoubleValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container 'cel.expr.conformance.proto3')\n | sets.intersects([google.protobuf.Int64Value{value: 1}], [2u, 1.0])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'intersects' (in container 'cel.expr.conformance.proto3')\n | sets.intersects([google.protobuf.Int64Value{value: 1}], [2u, 1.0])\n | ...............^",
+            },
+            {
+              original: {
+                name: "proto_wrappers_null_not_default_false",
+                expr: "!sets.intersects([TestAllTypes{}.single_int64_wrapper], [0, 0u, 0.0])",
+                container: "cel.expr.conformance.proto3",
+              },
+              ast: "!_(\n  sets^#*expr.Expr_IdentExpr#.intersects(\n    [\n      TestAllTypes{}^#*expr.Expr_StructExpr#.single_int64_wrapper^#*expr.Expr_SelectExpr#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      0^#*expr.Constant_Int64Value#,\n      0u^#*expr.Constant_Uint64Value#,\n      0^#*expr.Constant_DoubleValue#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container 'cel.expr.conformance.proto3')\n | !sets.intersects([TestAllTypes{}.single_int64_wrapper], [0, 0u, 0.0])\n | .^\nERROR: \u003cinput\u003e:1:17: undeclared reference to 'intersects' (in container 'cel.expr.conformance.proto3')\n | !sets.intersects([TestAllTypes{}.single_int64_wrapper], [0, 0u, 0.0])\n | ................^",
+            },
+            {
+              original: {
+                name: "proto_messages",
+                expr: "sets.intersects([TestAllTypes{single_int64: 1, single_uint64: 2u}], [TestAllTypes{single_int64: 1, single_uint64: 2u}, TestAllTypes{single_int64: 3}])",
+                container: "cel.expr.conformance.proto3",
+              },
+              ast: "sets^#*expr.Expr_IdentExpr#.intersects(\n  [\n    TestAllTypes{\n      single_int64:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n      single_uint64:2u^#*expr.Constant_Uint64Value#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    TestAllTypes{\n      single_int64:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n      single_uint64:2u^#*expr.Constant_Uint64Value#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#,\n    TestAllTypes{\n      single_int64:3^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n    }^#*expr.Expr_StructExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:1: undeclared reference to 'sets' (in container 'cel.expr.conformance.proto3')\n | sets.intersects([TestAllTypes{single_int64: 1, single_uint64: 2u}], [TestAllTypes{single_int64: 1, single_uint64: 2u}, TestAllTypes{single_int64: 3}])\n | ^\nERROR: \u003cinput\u003e:1:16: undeclared reference to 'intersects' (in container 'cel.expr.conformance.proto3')\n | sets.intersects([TestAllTypes{single_int64: 1, single_uint64: 2u}], [TestAllTypes{single_int64: 1, single_uint64: 2u}, TestAllTypes{single_int64: 3}])\n | ...............^",
+            },
+            {
+              original: {
+                name: "proto_messages_false",
+                expr: "!sets.intersects([TestAllTypes{single_int64: 1, single_uint64: 2u}], [TestAllTypes{single_int64: 2, single_uint64: 3u}])",
+                container: "cel.expr.conformance.proto3",
+              },
+              ast: "!_(\n  sets^#*expr.Expr_IdentExpr#.intersects(\n    [\n      TestAllTypes{\n        single_int64:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n        single_uint64:2u^#*expr.Constant_Uint64Value#^#*expr.Expr_CreateStruct_Entry#\n      }^#*expr.Expr_StructExpr#\n    ]^#*expr.Expr_ListExpr#,\n    [\n      TestAllTypes{\n        single_int64:2^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n        single_uint64:3u^#*expr.Constant_Uint64Value#^#*expr.Expr_CreateStruct_Entry#\n      }^#*expr.Expr_StructExpr#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              error:
+                "ERROR: \u003cinput\u003e:1:2: undeclared reference to 'sets' (in container 'cel.expr.conformance.proto3')\n | !sets.intersects([TestAllTypes{single_int64: 1, single_uint64: 2u}], [TestAllTypes{single_int64: 2, single_uint64: 3u}])\n | .^\nERROR: \u003cinput\u003e:1:17: undeclared reference to 'intersects' (in container 'cel.expr.conformance.proto3')\n | !sets.intersects([TestAllTypes{single_int64: 1, single_uint64: 2u}], [TestAllTypes{single_int64: 2, single_uint64: 3u}])\n | ................^",
             },
           ],
         },
@@ -26663,7 +30383,7 @@ export const tests: SerializedIncrementalTestSuite = {
             },
             {
               original: {
-                name: "empty_index",
+                name: "empty_index_offset",
                 expr: "'tacocat'.indexOf('', 3) == 3",
               },
               ast: '_==_(\n  "tacocat"^#*expr.Constant_StringValue#.indexOf(\n    ""^#*expr.Constant_StringValue#,\n    3^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#,\n  3^#*expr.Constant_Int64Value#\n)^#*expr.Expr_CallExpr#',
@@ -26673,7 +30393,7 @@ export const tests: SerializedIncrementalTestSuite = {
             },
             {
               original: {
-                name: "char_index",
+                name: "char_index_offset",
                 expr: "'tacocat'.indexOf('a', 3) == 5",
               },
               ast: '_==_(\n  "tacocat"^#*expr.Constant_StringValue#.indexOf(\n    "a"^#*expr.Constant_StringValue#,\n    3^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#,\n  5^#*expr.Constant_Int64Value#\n)^#*expr.Expr_CallExpr#',
@@ -26683,7 +30403,7 @@ export const tests: SerializedIncrementalTestSuite = {
             },
             {
               original: {
-                name: "string_index",
+                name: "string_index_offset",
                 expr: "'tacocat'.indexOf('at', 3) == 5",
               },
               ast: '_==_(\n  "tacocat"^#*expr.Constant_StringValue#.indexOf(\n    "at"^#*expr.Constant_StringValue#,\n    3^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#,\n  5^#*expr.Constant_Int64Value#\n)^#*expr.Expr_CallExpr#',
@@ -27709,6 +31429,28 @@ export const tests: SerializedIncrementalTestSuite = {
             },
             {
               original: {
+                name: "default precision for fixed-point clause with int",
+                expr: '"%f".format([2])',
+                value: { stringValue: "2.000000" },
+              },
+              ast: '"%f"^#*expr.Constant_StringValue#.format(\n  [\n    2^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '"%f"~string.format(\n  [\n    2~int\n  ]~list(int)\n)~string^string_format',
+              type: "string",
+            },
+            {
+              original: {
+                name: "default precision for fixed-point clause with uint",
+                expr: '"%f".format([3u])',
+                value: { stringValue: "3.000000" },
+              },
+              ast: '"%f"^#*expr.Constant_StringValue#.format(\n  [\n    3u^#*expr.Constant_Uint64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '"%f"~string.format(\n  [\n    3u~uint\n  ]~list(uint)\n)~string^string_format',
+              type: "string",
+            },
+            {
+              original: {
                 name: "default precision for scientific notation",
                 expr: '"%e".format([2.71828])',
                 value: { stringValue: "2.718280e+00" },
@@ -27716,6 +31458,28 @@ export const tests: SerializedIncrementalTestSuite = {
               ast: '"%e"^#*expr.Constant_StringValue#.format(\n  [\n    2.71828^#*expr.Constant_DoubleValue#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#',
               checkedAst:
                 '"%e"~string.format(\n  [\n    2.71828~double\n  ]~list(double)\n)~string^string_format',
+              type: "string",
+            },
+            {
+              original: {
+                name: "default precision for scientific notation with int",
+                expr: '"%e".format([2])',
+                value: { stringValue: "2.000000e+00" },
+              },
+              ast: '"%e"^#*expr.Constant_StringValue#.format(\n  [\n    2^#*expr.Constant_Int64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '"%e"~string.format(\n  [\n    2~int\n  ]~list(int)\n)~string^string_format',
+              type: "string",
+            },
+            {
+              original: {
+                name: "default precision for scientific notation with uint",
+                expr: '"%e".format([3u])',
+                value: { stringValue: "3.000000e+00" },
+              },
+              ast: '"%e"^#*expr.Constant_StringValue#.format(\n  [\n    3u^#*expr.Constant_Uint64Value#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '"%e"~string.format(\n  [\n    3u~uint\n  ]~list(uint)\n)~string^string_format',
               type: "string",
             },
             {
@@ -29035,6 +32799,38 @@ export const tests: SerializedIncrementalTestSuite = {
             },
           ],
         },
+        {
+          name: "reverse",
+          tests: [
+            {
+              original: { name: "empty", expr: "''.reverse() == ''" },
+              ast: '_==_(\n  ""^#*expr.Constant_StringValue#.reverse()^#*expr.Expr_CallExpr#,\n  ""^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '_==_(\n  ""~string.reverse()~string^string_reverse,\n  ""~string\n)~bool^equals',
+              type: "bool",
+            },
+            {
+              original: {
+                name: "single_character",
+                expr: "'☺'.reverse() == '☺'",
+              },
+              ast: '_==_(\n  "☺"^#*expr.Constant_StringValue#.reverse()^#*expr.Expr_CallExpr#,\n  "☺"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '_==_(\n  "☺"~string.reverse()~string^string_reverse,\n  "☺"~string\n)~bool^equals',
+              type: "bool",
+            },
+            {
+              original: {
+                name: "multiple",
+                expr: "'Ta©oCαt'.reverse() == 'tαCo©aT'",
+              },
+              ast: '_==_(\n  "Ta©oCαt"^#*expr.Constant_StringValue#.reverse()^#*expr.Expr_CallExpr#,\n  "tαCo©aT"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '_==_(\n  "Ta©oCαt"~string.reverse()~string^string_reverse,\n  "tαCo©aT"~string\n)~bool^equals',
+              type: "bool",
+            },
+          ],
+        },
       ],
     },
     {
@@ -29113,6 +32909,60 @@ export const tests: SerializedIncrementalTestSuite = {
               checkedAst:
                 'string(\n  duration(\n    "1000000s"~string\n  )~duration^string_to_duration\n)~string^duration_to_string',
               type: "string",
+            },
+            {
+              original: {
+                name: "toString_duration_max",
+                expr: "string(duration('315576000000s999999999ns'))",
+                value: { stringValue: "315576000000.999999999s" },
+              },
+              ast: 'string(\n  duration(\n    "315576000000s999999999ns"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                'string(\n  duration(\n    "315576000000s999999999ns"~string\n  )~duration^string_to_duration\n)~string^duration_to_string',
+              type: "string",
+            },
+            {
+              original: {
+                name: "toString_duration_min",
+                expr: "string(duration('-315576000000s999999999ns'))",
+                value: { stringValue: "-315576000000.999999999s" },
+              },
+              ast: 'string(\n  duration(\n    "-315576000000s999999999ns"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                'string(\n  duration(\n    "-315576000000s999999999ns"~string\n  )~duration^string_to_duration\n)~string^duration_to_string',
+              type: "string",
+            },
+            {
+              original: {
+                name: "from_string_max",
+                expr: "duration('315576000000s999999999ns')",
+                value: {
+                  objectValue: {
+                    "@type": "type.googleapis.com/google.protobuf.Duration",
+                    value: "315576000000.999999999s",
+                  },
+                },
+              },
+              ast: 'duration(\n  "315576000000s999999999ns"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                'duration(\n  "315576000000s999999999ns"~string\n)~duration^string_to_duration',
+              type: "duration",
+            },
+            {
+              original: {
+                name: "from_string_min",
+                expr: "duration('-315576000000s999999999ns')",
+                value: {
+                  objectValue: {
+                    "@type": "type.googleapis.com/google.protobuf.Duration",
+                    value: "-315576000000.999999999s",
+                  },
+                },
+              },
+              ast: 'duration(\n  "-315576000000s999999999ns"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                'duration(\n  "-315576000000s999999999ns"~string\n)~duration^string_to_duration',
+              type: "duration",
             },
             {
               original: {
@@ -29579,6 +33429,50 @@ export const tests: SerializedIncrementalTestSuite = {
                 '_==_(\n  _-_(\n    duration(\n      "900s"~string\n    )~duration^string_to_duration,\n    duration(\n      "42s"~string\n    )~duration^string_to_duration\n  )~duration^subtract_duration_duration,\n  duration(\n    "858s"~string\n  )~duration^string_to_duration\n)~bool^equals',
               type: "bool",
             },
+            {
+              original: {
+                name: "add_max_duration_to_min_time",
+                expr: "timestamp('0001-01-01T00:00:00Z') + duration('315537897599s999999999ns') == timestamp('9999-12-31T23:59:59.999999999Z')",
+                value: { boolValue: true },
+              },
+              ast: '_==_(\n  _+_(\n    timestamp(\n      "0001-01-01T00:00:00Z"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#,\n    duration(\n      "315537897599s999999999ns"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  timestamp(\n    "9999-12-31T23:59:59.999999999Z"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '_==_(\n  _+_(\n    timestamp(\n      "0001-01-01T00:00:00Z"~string\n    )~timestamp^string_to_timestamp,\n    duration(\n      "315537897599s999999999ns"~string\n    )~duration^string_to_duration\n  )~timestamp^add_timestamp_duration,\n  timestamp(\n    "9999-12-31T23:59:59.999999999Z"~string\n  )~timestamp^string_to_timestamp\n)~bool^equals',
+              type: "bool",
+            },
+            {
+              original: {
+                name: "subtract_max_duration_from_max_time",
+                expr: "timestamp('9999-12-31T23:59:59.999999999Z') - duration('315537897599s999999999ns') == timestamp('0001-01-01T00:00:00Z')",
+                value: { boolValue: true },
+              },
+              ast: '_==_(\n  _-_(\n    timestamp(\n      "9999-12-31T23:59:59.999999999Z"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#,\n    duration(\n      "315537897599s999999999ns"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  timestamp(\n    "0001-01-01T00:00:00Z"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '_==_(\n  _-_(\n    timestamp(\n      "9999-12-31T23:59:59.999999999Z"~string\n    )~timestamp^string_to_timestamp,\n    duration(\n      "315537897599s999999999ns"~string\n    )~duration^string_to_duration\n  )~timestamp^subtract_timestamp_duration,\n  timestamp(\n    "0001-01-01T00:00:00Z"~string\n  )~timestamp^string_to_timestamp\n)~bool^equals',
+              type: "bool",
+            },
+            {
+              original: {
+                name: "add_duration_to_duration_max",
+                expr: "duration('315576000000s') + duration('999999999ns') == duration('315576000000s999999999ns')",
+                value: { boolValue: true },
+              },
+              ast: '_==_(\n  _+_(\n    duration(\n      "315576000000s"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#,\n    duration(\n      "999999999ns"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  duration(\n    "315576000000s999999999ns"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '_==_(\n  _+_(\n    duration(\n      "315576000000s"~string\n    )~duration^string_to_duration,\n    duration(\n      "999999999ns"~string\n    )~duration^string_to_duration\n  )~duration^add_duration_duration,\n  duration(\n    "315576000000s999999999ns"~string\n  )~duration^string_to_duration\n)~bool^equals',
+              type: "bool",
+            },
+            {
+              original: {
+                name: "subtract_duration_from_duration_min",
+                expr: "duration('-315576000000s') - duration('999999999ns') == duration('-315576000000s999999999ns')",
+                value: { boolValue: true },
+              },
+              ast: '_==_(\n  _-_(\n    duration(\n      "-315576000000s"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#,\n    duration(\n      "999999999ns"^#*expr.Constant_StringValue#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  duration(\n    "-315576000000s999999999ns"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '_==_(\n  _-_(\n    duration(\n      "-315576000000s"~string\n    )~duration^string_to_duration,\n    duration(\n      "999999999ns"~string\n    )~duration^string_to_duration\n  )~duration^subtract_duration_duration,\n  duration(\n    "-315576000000s999999999ns"~string\n  )~duration^string_to_duration\n)~bool^equals',
+              type: "bool",
+            },
           ],
         },
         {
@@ -29803,6 +33697,17 @@ export const tests: SerializedIncrementalTestSuite = {
             },
             {
               original: {
+                name: "from_int_under",
+                expr: "timestamp(-62135596801)",
+                evalError: { errors: [{ message: "range" }] },
+              },
+              ast: "timestamp(\n  -62135596801^#*expr.Constant_Int64Value#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "timestamp(\n  -62135596801~int\n)~timestamp^int64_to_timestamp",
+              type: "timestamp",
+            },
+            {
+              original: {
                 name: "from_string_over",
                 expr: "timestamp('10000-01-01T00:00:00Z')",
                 evalError: { errors: [{ message: "range" }] },
@@ -29810,6 +33715,17 @@ export const tests: SerializedIncrementalTestSuite = {
               ast: 'timestamp(\n  "10000-01-01T00:00:00Z"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#',
               checkedAst:
                 'timestamp(\n  "10000-01-01T00:00:00Z"~string\n)~timestamp^string_to_timestamp',
+              type: "timestamp",
+            },
+            {
+              original: {
+                name: "from_int_over",
+                expr: "timestamp(253402300800)",
+                evalError: { errors: [{ message: "range" }] },
+              },
+              ast: "timestamp(\n  253402300800^#*expr.Constant_Int64Value#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "timestamp(\n  253402300800~int\n)~timestamp^int64_to_timestamp",
               type: "timestamp",
             },
             {
@@ -29860,7 +33776,12 @@ export const tests: SerializedIncrementalTestSuite = {
               original: {
                 name: "sub_time_duration_over",
                 expr: "timestamp('9999-12-31T23:59:59Z') - timestamp('0001-01-01T00:00:00Z')",
-                evalError: { errors: [{ message: "range" }] },
+                value: {
+                  objectValue: {
+                    "@type": "type.googleapis.com/google.protobuf.Duration",
+                    value: "315537897599s",
+                  },
+                },
               },
               ast: '_-_(\n  timestamp(\n    "9999-12-31T23:59:59Z"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#,\n  timestamp(\n    "0001-01-01T00:00:00Z"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
               checkedAst:
@@ -29871,7 +33792,12 @@ export const tests: SerializedIncrementalTestSuite = {
               original: {
                 name: "sub_time_duration_under",
                 expr: "timestamp('0001-01-01T00:00:00Z') - timestamp('9999-12-31T23:59:59Z')",
-                evalError: { errors: [{ message: "range" }] },
+                value: {
+                  objectValue: {
+                    "@type": "type.googleapis.com/google.protobuf.Duration",
+                    value: "-315537897599s",
+                  },
+                },
               },
               ast: '_-_(\n  timestamp(\n    "0001-01-01T00:00:00Z"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#,\n  timestamp(\n    "9999-12-31T23:59:59Z"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
               checkedAst:
@@ -29907,6 +33833,50 @@ export const tests: SerializedIncrementalTestSuite = {
             },
             {
               original: {
+                name: "from_string_under_boundary",
+                expr: "duration('-315576000001s')",
+                evalError: { errors: [{ message: "range" }] },
+              },
+              ast: 'duration(\n  "-315576000001s"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                'duration(\n  "-315576000001s"~string\n)~duration^string_to_duration',
+              type: "duration",
+            },
+            {
+              original: {
+                name: "from_string_over_boundary",
+                expr: "duration('315576000001s')",
+                evalError: { errors: [{ message: "range" }] },
+              },
+              ast: 'duration(\n  "315576000001s"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                'duration(\n  "315576000001s"~string\n)~duration^string_to_duration',
+              type: "duration",
+            },
+            {
+              original: {
+                name: "from_string_nanos_under_boundary",
+                expr: "duration('-315576000000s1000000000ns')",
+                evalError: { errors: [{ message: "range" }] },
+              },
+              ast: 'duration(\n  "-315576000000s1000000000ns"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                'duration(\n  "-315576000000s1000000000ns"~string\n)~duration^string_to_duration',
+              type: "duration",
+            },
+            {
+              original: {
+                name: "from_string_nanos_over_boundary",
+                expr: "duration('315576000000s1000000000ns')",
+                evalError: { errors: [{ message: "range" }] },
+              },
+              ast: 'duration(\n  "315576000000s1000000000ns"^#*expr.Constant_StringValue#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                'duration(\n  "315576000000s1000000000ns"~string\n)~duration^string_to_duration',
+              type: "duration",
+            },
+            {
+              original: {
                 name: "add_under",
                 expr: "duration('-200000000000s') + duration('-200000000000s')",
                 evalError: { errors: [{ message: "range" }] },
@@ -29929,6 +33899,28 @@ export const tests: SerializedIncrementalTestSuite = {
             },
             {
               original: {
+                name: "add_nanos_under",
+                expr: "duration('-315576000000s999999999ns') + duration('-1ns')",
+                evalError: { errors: [{ message: "range" }] },
+              },
+              ast: '_+_(\n  duration(\n    "-315576000000s999999999ns"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#,\n  duration(\n    "-1ns"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '_+_(\n  duration(\n    "-315576000000s999999999ns"~string\n  )~duration^string_to_duration,\n  duration(\n    "-1ns"~string\n  )~duration^string_to_duration\n)~duration^add_duration_duration',
+              type: "duration",
+            },
+            {
+              original: {
+                name: "add_nanos_over",
+                expr: "duration('315576000000s999999999ns') + duration('1ns')",
+                evalError: { errors: [{ message: "range" }] },
+              },
+              ast: '_+_(\n  duration(\n    "315576000000s999999999ns"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#,\n  duration(\n    "1ns"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '_+_(\n  duration(\n    "315576000000s999999999ns"~string\n  )~duration^string_to_duration,\n  duration(\n    "1ns"~string\n  )~duration^string_to_duration\n)~duration^add_duration_duration',
+              type: "duration",
+            },
+            {
+              original: {
                 name: "sub_under",
                 expr: "duration('-200000000000s') - duration('200000000000s')",
                 evalError: { errors: [{ message: "range" }] },
@@ -29947,6 +33939,28 @@ export const tests: SerializedIncrementalTestSuite = {
               ast: '_-_(\n  duration(\n    "200000000000s"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#,\n  duration(\n    "-200000000000s"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
               checkedAst:
                 '_-_(\n  duration(\n    "200000000000s"~string\n  )~duration^string_to_duration,\n  duration(\n    "-200000000000s"~string\n  )~duration^string_to_duration\n)~duration^subtract_duration_duration',
+              type: "duration",
+            },
+            {
+              original: {
+                name: "sub_nanos_under",
+                expr: "duration('-315576000000s999999999ns') - duration('1ns')",
+                evalError: { errors: [{ message: "range" }] },
+              },
+              ast: '_-_(\n  duration(\n    "-315576000000s999999999ns"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#,\n  duration(\n    "1ns"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '_-_(\n  duration(\n    "-315576000000s999999999ns"~string\n  )~duration^string_to_duration,\n  duration(\n    "1ns"~string\n  )~duration^string_to_duration\n)~duration^subtract_duration_duration',
+              type: "duration",
+            },
+            {
+              original: {
+                name: "sub_nanos_over",
+                expr: "duration('315576000000s999999999ns') - duration('-1ns')",
+                evalError: { errors: [{ message: "range" }] },
+              },
+              ast: '_-_(\n  duration(\n    "315576000000s999999999ns"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#,\n  duration(\n    "-1ns"^#*expr.Constant_StringValue#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                '_-_(\n  duration(\n    "315576000000s999999999ns"~string\n  )~duration^string_to_duration,\n  duration(\n    "-1ns"~string\n  )~duration^string_to_duration\n)~duration^subtract_duration_duration',
               type: "duration",
             },
           ],
@@ -31115,6 +35129,414 @@ export const tests: SerializedIncrementalTestSuite = {
             },
           ],
         },
+        {
+          name: "type_parameters_in_type_type",
+          tests: [
+            {
+              original: {
+                name: "type_param_in_type_type_int",
+                expr: "cast('hello', int)",
+                checkOnly: true,
+                typeEnv: [
+                  {
+                    name: "cast",
+                    function: {
+                      overloads: [
+                        {
+                          overloadId: "cast_val_to_type",
+                          params: [{ dyn: {} }, { type: { typeParam: "T" } }],
+                          resultType: { typeParam: "T" },
+                        },
+                      ],
+                    },
+                  },
+                ],
+                typedResult: { deducedType: { primitive: "INT64" } },
+              },
+              ast: 'cast(\n  "hello"^#*expr.Constant_StringValue#,\n  int^#*expr.Expr_IdentExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                'cast(\n  "hello"~string,\n  int~type(int)^int\n)~dyn^cast_val_to_type',
+              type: "dyn",
+            },
+            {
+              original: {
+                name: "type_param_in_type_type_string",
+                expr: "cast(123, string)",
+                checkOnly: true,
+                typeEnv: [
+                  {
+                    name: "cast",
+                    function: {
+                      overloads: [
+                        {
+                          overloadId: "cast_val_to_type",
+                          params: [{ dyn: {} }, { type: { typeParam: "T" } }],
+                          resultType: { typeParam: "T" },
+                        },
+                      ],
+                    },
+                  },
+                ],
+                typedResult: { deducedType: { primitive: "STRING" } },
+              },
+              ast: "cast(\n  123^#*expr.Constant_Int64Value#,\n  string^#*expr.Expr_IdentExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "cast(\n  123~int,\n  string~type(string)^string\n)~dyn^cast_val_to_type",
+              type: "dyn",
+            },
+            {
+              original: {
+                name: "composite_type_param_in_type_type",
+                expr: "first_elem_type('data', type([1]))",
+                checkOnly: true,
+                typeEnv: [
+                  {
+                    name: "first_elem_type",
+                    function: {
+                      overloads: [
+                        {
+                          overloadId: "first_elem_type_list",
+                          params: [
+                            { dyn: {} },
+                            {
+                              type: {
+                                listType: { elemType: { typeParam: "T" } },
+                              },
+                            },
+                          ],
+                          resultType: { typeParam: "T" },
+                        },
+                      ],
+                    },
+                  },
+                ],
+                typedResult: { deducedType: { primitive: "INT64" } },
+              },
+              ast: 'first_elem_type(\n  "data"^#*expr.Constant_StringValue#,\n  type(\n    [\n      1^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#',
+              checkedAst:
+                'first_elem_type(\n  "data"~string,\n  type(\n    [\n      1~int\n    ]~list(int)\n  )~type(list(int))^type\n)~dyn^first_elem_type_list',
+              type: "dyn",
+            },
+            {
+              original: {
+                name: "nested_type_param_in_type_type",
+                expr: "unwrap_type(type(int))",
+                checkOnly: true,
+                typeEnv: [
+                  {
+                    name: "unwrap_type",
+                    function: {
+                      overloads: [
+                        {
+                          overloadId: "unwrap_type_t",
+                          params: [{ type: { type: { typeParam: "T" } } }],
+                          resultType: { type: { typeParam: "T" } },
+                        },
+                      ],
+                    },
+                  },
+                ],
+                typedResult: { deducedType: { type: { primitive: "INT64" } } },
+              },
+              ast: "unwrap_type(\n  type(\n    int^#*expr.Expr_IdentExpr#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "unwrap_type(\n  type(\n    int~type(int)^int\n  )~type(type(int))^type\n)~type(dyn)^unwrap_type_t",
+              type: "type(dyn)",
+            },
+            {
+              original: {
+                name: "type_map_erasure_comparison",
+                expr: "type({}) == map",
+                checkOnly: true,
+                typedResult: { deducedType: { primitive: "BOOL" } },
+              },
+              ast: "_==_(\n  type(\n    {}^#*expr.Expr_StructExpr#\n  )^#*expr.Expr_CallExpr#,\n  map^#*expr.Expr_IdentExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  type(\n    {}~map(dyn, dyn)\n  )~type(map(dyn, dyn))^type,\n  map~type(map(dyn, dyn))^map\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "type_list_erasure_comparison",
+                expr: "type([1]) == list",
+                checkOnly: true,
+                typedResult: { deducedType: { primitive: "BOOL" } },
+              },
+              ast: "_==_(\n  type(\n    [\n      1^#*expr.Constant_Int64Value#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#,\n  list^#*expr.Expr_IdentExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  type(\n    [\n      1~int\n    ]~list(int)\n  )~type(list(int))^type,\n  list~type(list(dyn))^list\n)~bool^equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "type_comparison_different_types_inequality",
+                expr: "type(1) != type(1u)",
+                typedResult: {
+                  result: { boolValue: true },
+                  deducedType: { primitive: "BOOL" },
+                },
+              },
+              ast: "_!=_(\n  type(\n    1^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#,\n  type(\n    1u^#*expr.Constant_Uint64Value#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_!=_(\n  type(\n    1~int\n  )~type(int)^type,\n  type(\n    1u~uint\n  )~type(uint)^type\n)~bool^not_equals",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "type_comparison_different_types_equality",
+                expr: "type(1) == type(1u)",
+                typedResult: {
+                  result: { boolValue: false },
+                  deducedType: { primitive: "BOOL" },
+                },
+              },
+              ast: "_==_(\n  type(\n    1^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#,\n  type(\n    1u^#*expr.Constant_Uint64Value#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  type(\n    1~int\n  )~type(int)^type,\n  type(\n    1u~uint\n  )~type(uint)^type\n)~bool^equals",
+              type: "bool",
+            },
+          ],
+        },
+        {
+          name: "empty_range_nested_comprehensions",
+          tests: [
+            {
+              original: {
+                name: "empty_list_range_nested_list_comprehension",
+                expr: "[].map(x, x.map(y, y))",
+                checkOnly: true,
+                typedResult: {
+                  deducedType: {
+                    listType: {
+                      elemType: { listType: { elemType: { dyn: {} } } },
+                    },
+                  },
+                },
+              },
+              ast: "__comprehension__(\n  // Variable\n  x,\n  // Target\n  []^#*expr.Expr_ListExpr#,\n  // Accumulator\n  @result,\n  // Init\n  []^#*expr.Expr_ListExpr#,\n  // LoopCondition\n  true^#*expr.Constant_BoolValue#,\n  // LoopStep\n  _+_(\n    @result^#*expr.Expr_IdentExpr#,\n    [\n      __comprehension__(\n        // Variable\n        y,\n        // Target\n        x^#*expr.Expr_IdentExpr#,\n        // Accumulator\n        @result,\n        // Init\n        []^#*expr.Expr_ListExpr#,\n        // LoopCondition\n        true^#*expr.Constant_BoolValue#,\n        // LoopStep\n        _+_(\n          @result^#*expr.Expr_IdentExpr#,\n          [\n            y^#*expr.Expr_IdentExpr#\n          ]^#*expr.Expr_ListExpr#\n        )^#*expr.Expr_CallExpr#,\n        // Result\n        @result^#*expr.Expr_IdentExpr#)^#*expr.Expr_ComprehensionExpr#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#,\n  // Result\n  @result^#*expr.Expr_IdentExpr#)^#*expr.Expr_ComprehensionExpr#",
+              checkedAst:
+                "__comprehension__(\n  // Variable\n  x,\n  // Target\n  []~list(dyn),\n  // Accumulator\n  @result,\n  // Init\n  []~list(list(dyn)),\n  // LoopCondition\n  true~bool,\n  // LoopStep\n  _+_(\n    @result~list(list(dyn))^@result,\n    [\n      __comprehension__(\n        // Variable\n        y,\n        // Target\n        x~dyn^x,\n        // Accumulator\n        @result,\n        // Init\n        []~list(dyn),\n        // LoopCondition\n        true~bool,\n        // LoopStep\n        _+_(\n          @result~list(dyn)^@result,\n          [\n            y~dyn^y\n          ]~list(dyn)\n        )~list(dyn)^add_list,\n        // Result\n        @result~list(dyn)^@result)~list(dyn)\n    ]~list(list(dyn))\n  )~list(list(dyn))^add_list,\n  // Result\n  @result~list(list(dyn))^@result)~list(list(dyn))",
+              type: "list(list(dyn))",
+            },
+            {
+              original: {
+                name: "empty_map_range_nested_comprehension",
+                expr: "{}.map(k, k.map(y, y))",
+                checkOnly: true,
+                typedResult: {
+                  deducedType: {
+                    listType: {
+                      elemType: { listType: { elemType: { dyn: {} } } },
+                    },
+                  },
+                },
+              },
+              ast: "__comprehension__(\n  // Variable\n  k,\n  // Target\n  {}^#*expr.Expr_StructExpr#,\n  // Accumulator\n  @result,\n  // Init\n  []^#*expr.Expr_ListExpr#,\n  // LoopCondition\n  true^#*expr.Constant_BoolValue#,\n  // LoopStep\n  _+_(\n    @result^#*expr.Expr_IdentExpr#,\n    [\n      __comprehension__(\n        // Variable\n        y,\n        // Target\n        k^#*expr.Expr_IdentExpr#,\n        // Accumulator\n        @result,\n        // Init\n        []^#*expr.Expr_ListExpr#,\n        // LoopCondition\n        true^#*expr.Constant_BoolValue#,\n        // LoopStep\n        _+_(\n          @result^#*expr.Expr_IdentExpr#,\n          [\n            y^#*expr.Expr_IdentExpr#\n          ]^#*expr.Expr_ListExpr#\n        )^#*expr.Expr_CallExpr#,\n        // Result\n        @result^#*expr.Expr_IdentExpr#)^#*expr.Expr_ComprehensionExpr#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#,\n  // Result\n  @result^#*expr.Expr_IdentExpr#)^#*expr.Expr_ComprehensionExpr#",
+              checkedAst:
+                "__comprehension__(\n  // Variable\n  k,\n  // Target\n  {}~map(dyn, dyn),\n  // Accumulator\n  @result,\n  // Init\n  []~list(list(dyn)),\n  // LoopCondition\n  true~bool,\n  // LoopStep\n  _+_(\n    @result~list(list(dyn))^@result,\n    [\n      __comprehension__(\n        // Variable\n        y,\n        // Target\n        k~dyn^k,\n        // Accumulator\n        @result,\n        // Init\n        []~list(dyn),\n        // LoopCondition\n        true~bool,\n        // LoopStep\n        _+_(\n          @result~list(dyn)^@result,\n          [\n            y~dyn^y\n          ]~list(dyn)\n        )~list(dyn)^add_list,\n        // Result\n        @result~list(dyn)^@result)~list(dyn)\n    ]~list(list(dyn))\n  )~list(list(dyn))^add_list,\n  // Result\n  @result~list(list(dyn))^@result)~list(list(dyn))",
+              type: "list(list(dyn))",
+            },
+            {
+              original: {
+                name: "empty_range_nested_comprehension_before_constraint",
+                description:
+                  "Inner comprehension widens the outer element type to dyn, so the subsequent int comparison is legal.",
+                expr: "[].all(x, x.all(y, y == 1) \u0026\u0026 x == 1)",
+                typedResult: {
+                  result: { boolValue: true },
+                  deducedType: { primitive: "BOOL" },
+                },
+              },
+              ast: "__comprehension__(\n  // Variable\n  x,\n  // Target\n  []^#*expr.Expr_ListExpr#,\n  // Accumulator\n  @result,\n  // Init\n  true^#*expr.Constant_BoolValue#,\n  // LoopCondition\n  @not_strictly_false(\n    @result^#*expr.Expr_IdentExpr#\n  )^#*expr.Expr_CallExpr#,\n  // LoopStep\n  _\u0026\u0026_(\n    @result^#*expr.Expr_IdentExpr#,\n    _\u0026\u0026_(\n      __comprehension__(\n        // Variable\n        y,\n        // Target\n        x^#*expr.Expr_IdentExpr#,\n        // Accumulator\n        @result,\n        // Init\n        true^#*expr.Constant_BoolValue#,\n        // LoopCondition\n        @not_strictly_false(\n          @result^#*expr.Expr_IdentExpr#\n        )^#*expr.Expr_CallExpr#,\n        // LoopStep\n        _\u0026\u0026_(\n          @result^#*expr.Expr_IdentExpr#,\n          _==_(\n            y^#*expr.Expr_IdentExpr#,\n            1^#*expr.Constant_Int64Value#\n          )^#*expr.Expr_CallExpr#\n        )^#*expr.Expr_CallExpr#,\n        // Result\n        @result^#*expr.Expr_IdentExpr#)^#*expr.Expr_ComprehensionExpr#,\n      _==_(\n        x^#*expr.Expr_IdentExpr#,\n        1^#*expr.Constant_Int64Value#\n      )^#*expr.Expr_CallExpr#\n    )^#*expr.Expr_CallExpr#\n  )^#*expr.Expr_CallExpr#,\n  // Result\n  @result^#*expr.Expr_IdentExpr#)^#*expr.Expr_ComprehensionExpr#",
+              checkedAst:
+                "__comprehension__(\n  // Variable\n  x,\n  // Target\n  []~list(dyn),\n  // Accumulator\n  @result,\n  // Init\n  true~bool,\n  // LoopCondition\n  @not_strictly_false(\n    @result~bool^@result\n  )~bool^not_strictly_false,\n  // LoopStep\n  _\u0026\u0026_(\n    @result~bool^@result,\n    _\u0026\u0026_(\n      __comprehension__(\n        // Variable\n        y,\n        // Target\n        x~dyn^x,\n        // Accumulator\n        @result,\n        // Init\n        true~bool,\n        // LoopCondition\n        @not_strictly_false(\n          @result~bool^@result\n        )~bool^not_strictly_false,\n        // LoopStep\n        _\u0026\u0026_(\n          @result~bool^@result,\n          _==_(\n            y~dyn^y,\n            1~int\n          )~bool^equals\n        )~bool^logical_and,\n        // Result\n        @result~bool^@result)~bool,\n      _==_(\n        x~dyn^x,\n        1~int\n      )~bool^equals\n    )~bool^logical_and\n  )~bool^logical_and,\n  // Result\n  @result~bool^@result)~bool",
+              type: "bool",
+            },
+            {
+              original: {
+                name: "empty_range_nested_comprehension_boolean_map",
+                description:
+                  "Inner comprehension body produces bool, so the expression deduces to list(list(bool)) even though the range variable is widened to dyn.",
+                expr: "[].map(i, i.map(j, j \u003e 1))",
+                checkOnly: true,
+                typedResult: {
+                  deducedType: {
+                    listType: {
+                      elemType: {
+                        listType: { elemType: { primitive: "BOOL" } },
+                      },
+                    },
+                  },
+                },
+              },
+              ast: "__comprehension__(\n  // Variable\n  i,\n  // Target\n  []^#*expr.Expr_ListExpr#,\n  // Accumulator\n  @result,\n  // Init\n  []^#*expr.Expr_ListExpr#,\n  // LoopCondition\n  true^#*expr.Constant_BoolValue#,\n  // LoopStep\n  _+_(\n    @result^#*expr.Expr_IdentExpr#,\n    [\n      __comprehension__(\n        // Variable\n        j,\n        // Target\n        i^#*expr.Expr_IdentExpr#,\n        // Accumulator\n        @result,\n        // Init\n        []^#*expr.Expr_ListExpr#,\n        // LoopCondition\n        true^#*expr.Constant_BoolValue#,\n        // LoopStep\n        _+_(\n          @result^#*expr.Expr_IdentExpr#,\n          [\n            _\u003e_(\n              j^#*expr.Expr_IdentExpr#,\n              1^#*expr.Constant_Int64Value#\n            )^#*expr.Expr_CallExpr#\n          ]^#*expr.Expr_ListExpr#\n        )^#*expr.Expr_CallExpr#,\n        // Result\n        @result^#*expr.Expr_IdentExpr#)^#*expr.Expr_ComprehensionExpr#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#,\n  // Result\n  @result^#*expr.Expr_IdentExpr#)^#*expr.Expr_ComprehensionExpr#",
+              checkedAst:
+                "__comprehension__(\n  // Variable\n  i,\n  // Target\n  []~list(dyn),\n  // Accumulator\n  @result,\n  // Init\n  []~list(list(bool)),\n  // LoopCondition\n  true~bool,\n  // LoopStep\n  _+_(\n    @result~list(list(bool))^@result,\n    [\n      __comprehension__(\n        // Variable\n        j,\n        // Target\n        i~dyn^i,\n        // Accumulator\n        @result,\n        // Init\n        []~list(bool),\n        // LoopCondition\n        true~bool,\n        // LoopStep\n        _+_(\n          @result~list(bool)^@result,\n          [\n            _\u003e_(\n              j~dyn^j,\n              1~int\n            )~bool^greater_double_int64|greater_int64|greater_uint64_int64\n          ]~list(bool)\n        )~list(bool)^add_list,\n        // Result\n        @result~list(bool)^@result)~list(bool)\n    ]~list(list(bool))\n  )~list(list(bool))^add_list,\n  // Result\n  @result~list(list(bool))^@result)~list(list(bool))",
+              type: "list(list(bool))",
+            },
+            {
+              original: {
+                name: "empty_range_nested_comprehension_equality",
+                description:
+                  "Inner comprehension widens the outer element type to dyn and deduces list(list(bool)), which is comparable with [[]] (list(list(dyn))).",
+                expr: "[].map(i, i.map(j, j \u003e 1)) == [[]]",
+                typedResult: {
+                  result: { boolValue: false },
+                  deducedType: { primitive: "BOOL" },
+                },
+              },
+              ast: "_==_(\n  __comprehension__(\n    // Variable\n    i,\n    // Target\n    []^#*expr.Expr_ListExpr#,\n    // Accumulator\n    @result,\n    // Init\n    []^#*expr.Expr_ListExpr#,\n    // LoopCondition\n    true^#*expr.Constant_BoolValue#,\n    // LoopStep\n    _+_(\n      @result^#*expr.Expr_IdentExpr#,\n      [\n        __comprehension__(\n          // Variable\n          j,\n          // Target\n          i^#*expr.Expr_IdentExpr#,\n          // Accumulator\n          @result,\n          // Init\n          []^#*expr.Expr_ListExpr#,\n          // LoopCondition\n          true^#*expr.Constant_BoolValue#,\n          // LoopStep\n          _+_(\n            @result^#*expr.Expr_IdentExpr#,\n            [\n              _\u003e_(\n                j^#*expr.Expr_IdentExpr#,\n                1^#*expr.Constant_Int64Value#\n              )^#*expr.Expr_CallExpr#\n            ]^#*expr.Expr_ListExpr#\n          )^#*expr.Expr_CallExpr#,\n          // Result\n          @result^#*expr.Expr_IdentExpr#)^#*expr.Expr_ComprehensionExpr#\n      ]^#*expr.Expr_ListExpr#\n    )^#*expr.Expr_CallExpr#,\n    // Result\n    @result^#*expr.Expr_IdentExpr#)^#*expr.Expr_ComprehensionExpr#,\n  [\n    []^#*expr.Expr_ListExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_==_(\n  __comprehension__(\n    // Variable\n    i,\n    // Target\n    []~list(dyn),\n    // Accumulator\n    @result,\n    // Init\n    []~list(list(bool)),\n    // LoopCondition\n    true~bool,\n    // LoopStep\n    _+_(\n      @result~list(list(bool))^@result,\n      [\n        __comprehension__(\n          // Variable\n          j,\n          // Target\n          i~dyn^i,\n          // Accumulator\n          @result,\n          // Init\n          []~list(bool),\n          // LoopCondition\n          true~bool,\n          // LoopStep\n          _+_(\n            @result~list(bool)^@result,\n            [\n              _\u003e_(\n                j~dyn^j,\n                1~int\n              )~bool^greater_double_int64|greater_int64|greater_uint64_int64\n            ]~list(bool)\n          )~list(bool)^add_list,\n          // Result\n          @result~list(bool)^@result)~list(bool)\n      ]~list(list(bool))\n    )~list(list(bool))^add_list,\n    // Result\n    @result~list(list(bool))^@result)~list(list(bool)),\n  [\n    []~list(bool)\n  ]~list(list(bool))\n)~bool^equals",
+              type: "bool",
+            },
+          ],
+        },
+        {
+          name: "type_decay",
+          tests: [
+            {
+              original: {
+                name: "type_list_decay",
+                expr: "[int, bool, double]",
+                typedResult: {
+                  result: {
+                    listValue: {
+                      values: [
+                        { typeValue: "int" },
+                        { typeValue: "bool" },
+                        { typeValue: "double" },
+                      ],
+                    },
+                  },
+                  deducedType: {
+                    listType: { elemType: { type: { dyn: {} } } },
+                  },
+                },
+              },
+              ast: "[\n  int^#*expr.Expr_IdentExpr#,\n  bool^#*expr.Expr_IdentExpr#,\n  double^#*expr.Expr_IdentExpr#\n]^#*expr.Expr_ListExpr#",
+              checkedAst:
+                "[\n  int~type(int)^int,\n  bool~type(bool)^bool,\n  double~type(double)^double\n]~list(type(int))",
+              type: "list(type(int))",
+            },
+            {
+              original: {
+                name: "type_ternary_decay",
+                expr: "true ? type(1) : type(1u)",
+                typedResult: {
+                  result: { typeValue: "int" },
+                  deducedType: { type: { dyn: {} } },
+                },
+              },
+              ast: "_?_:_(\n  true^#*expr.Constant_BoolValue#,\n  type(\n    1^#*expr.Constant_Int64Value#\n  )^#*expr.Expr_CallExpr#,\n  type(\n    1u^#*expr.Constant_Uint64Value#\n  )^#*expr.Expr_CallExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_?_:_(\n  true~bool,\n  type(\n    1~int\n  )~type(int)^type,\n  type(\n    1u~uint\n  )~type(uint)^type\n)~type(uint)^conditional",
+              type: "type(uint)",
+            },
+            {
+              original: {
+                name: "type_free_param_list_decay",
+                description:
+                  "Type decay for list literal containing a free type parameter in a type value and a concrete type.",
+                expr: "[type([]), int]",
+                typedResult: {
+                  result: {
+                    listValue: {
+                      values: [{ typeValue: "list" }, { typeValue: "int" }],
+                    },
+                  },
+                  deducedType: {
+                    listType: { elemType: { type: { dyn: {} } } },
+                  },
+                },
+              },
+              ast: "[\n  type(\n    []^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#,\n  int^#*expr.Expr_IdentExpr#\n]^#*expr.Expr_ListExpr#",
+              checkedAst:
+                "[\n  type(\n    []~list(dyn)\n  )~type(list(dyn))^type,\n  int~type(int)^int\n]~list(type(list(dyn)))",
+              type: "list(type(list(dyn)))",
+            },
+            {
+              original: {
+                name: "type_free_param_list_decay_order_independent",
+                description:
+                  "Type decay for list literal containing a concrete type and a free type parameter in a type value.",
+                expr: "[int, type([])]",
+                typedResult: {
+                  result: {
+                    listValue: {
+                      values: [{ typeValue: "int" }, { typeValue: "list" }],
+                    },
+                  },
+                  deducedType: {
+                    listType: { elemType: { type: { dyn: {} } } },
+                  },
+                },
+              },
+              ast: "[\n  int^#*expr.Expr_IdentExpr#,\n  type(\n    []^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#\n]^#*expr.Expr_ListExpr#",
+              checkedAst:
+                "[\n  int~type(int)^int,\n  type(\n    []~list(dyn)\n  )~type(list(dyn))^type\n]~list(type(int))",
+              type: "list(type(int))",
+            },
+            {
+              original: {
+                name: "type_nested_list_decay",
+                description:
+                  "Type decay for nested list literal with differing type values.",
+                expr: "[[type(1)], [type(1u)]]",
+                typedResult: {
+                  result: {
+                    listValue: {
+                      values: [
+                        { listValue: { values: [{ typeValue: "int" }] } },
+                        { listValue: { values: [{ typeValue: "uint" }] } },
+                      ],
+                    },
+                  },
+                  deducedType: {
+                    listType: {
+                      elemType: {
+                        listType: { elemType: { type: { dyn: {} } } },
+                      },
+                    },
+                  },
+                },
+              },
+              ast: "[\n  [\n    type(\n      1^#*expr.Constant_Int64Value#\n    )^#*expr.Expr_CallExpr#\n  ]^#*expr.Expr_ListExpr#,\n  [\n    type(\n      1u^#*expr.Constant_Uint64Value#\n    )^#*expr.Expr_CallExpr#\n  ]^#*expr.Expr_ListExpr#\n]^#*expr.Expr_ListExpr#",
+              checkedAst:
+                "[\n  [\n    type(\n      1~int\n    )~type(int)^type\n  ]~list(type(int)),\n  [\n    type(\n      1u~uint\n    )~type(uint)^type\n  ]~list(type(uint))\n]~list(list(type(int)))",
+              type: "list(list(type(int)))",
+            },
+            {
+              original: {
+                name: "type_free_param_list_concat",
+                description:
+                  "Type deduction for concatenated lists containing free type parameters in type values.",
+                expr: "([] + [[type(1)]]) + [[type([])]]",
+                typedResult: {
+                  result: {
+                    listValue: {
+                      values: [
+                        { listValue: { values: [{ typeValue: "int" }] } },
+                        { listValue: { values: [{ typeValue: "list" }] } },
+                      ],
+                    },
+                  },
+                  deducedType: {
+                    listType: {
+                      elemType: {
+                        listType: { elemType: { type: { dyn: {} } } },
+                      },
+                    },
+                  },
+                },
+              },
+              ast: "_+_(\n  _+_(\n    []^#*expr.Expr_ListExpr#,\n    [\n      [\n        type(\n          1^#*expr.Constant_Int64Value#\n        )^#*expr.Expr_CallExpr#\n      ]^#*expr.Expr_ListExpr#\n    ]^#*expr.Expr_ListExpr#\n  )^#*expr.Expr_CallExpr#,\n  [\n    [\n      type(\n        []^#*expr.Expr_ListExpr#\n      )^#*expr.Expr_CallExpr#\n    ]^#*expr.Expr_ListExpr#\n  ]^#*expr.Expr_ListExpr#\n)^#*expr.Expr_CallExpr#",
+              checkedAst:
+                "_+_(\n  _+_(\n    []~list(list(type(int))),\n    [\n      [\n        type(\n          1~int\n        )~type(int)^type\n      ]~list(type(int))\n    ]~list(list(type(int)))\n  )~list(list(type(int)))^add_list,\n  [\n    [\n      type(\n        []~list(dyn)\n      )~type(list(dyn))^type\n    ]~list(type(list(dyn)))\n  ]~list(list(type(list(dyn))))\n)~list(list(type(list(dyn))))^add_list",
+              type: "list(list(type(list(dyn))))",
+            },
+          ],
+        },
       ],
     },
     { name: "unknowns" },
@@ -31597,6 +36019,104 @@ export const tests: SerializedIncrementalTestSuite = {
                 'cel.expr.conformance.proto3.TestAllTypes{\n  single_value:duration(\n    "1000000s"~string\n  )~duration^string_to_duration\n}~cel.expr.conformance.proto3.TestAllTypes^cel.expr.conformance.proto3.TestAllTypes.single_value~dyn',
               type: "dyn",
             },
+            {
+              original: {
+                name: "max_value",
+                expr: "google.protobuf.Duration{seconds: 315576000000, nanos: 999999999}",
+                value: {
+                  objectValue: {
+                    "@type": "type.googleapis.com/google.protobuf.Duration",
+                    value: "315576000000.999999999s",
+                  },
+                },
+              },
+              ast: "google.protobuf.Duration{\n  seconds:315576000000^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n  nanos:999999999^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n}^#*expr.Expr_StructExpr#",
+              checkedAst:
+                "google.protobuf.Duration{\n  seconds:315576000000~int,\n  nanos:999999999~int\n}~duration^google.protobuf.Duration",
+              type: "duration",
+            },
+            {
+              original: {
+                name: "min_value",
+                expr: "google.protobuf.Duration{seconds: -315576000000, nanos: -999999999}",
+                value: {
+                  objectValue: {
+                    "@type": "type.googleapis.com/google.protobuf.Duration",
+                    value: "-315576000000.999999999s",
+                  },
+                },
+              },
+              ast: "google.protobuf.Duration{\n  seconds:-315576000000^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n  nanos:-999999999^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n}^#*expr.Expr_StructExpr#",
+              checkedAst:
+                "google.protobuf.Duration{\n  seconds:-315576000000~int,\n  nanos:-999999999~int\n}~duration^google.protobuf.Duration",
+              type: "duration",
+            },
+            {
+              original: {
+                name: "seconds_over",
+                expr: "google.protobuf.Duration{seconds: 315576000001}",
+                evalError: { errors: [{ message: "range" }] },
+              },
+              ast: "google.protobuf.Duration{\n  seconds:315576000001^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n}^#*expr.Expr_StructExpr#",
+              checkedAst:
+                "google.protobuf.Duration{\n  seconds:315576000001~int\n}~duration^google.protobuf.Duration",
+              type: "duration",
+            },
+            {
+              original: {
+                name: "seconds_under",
+                expr: "google.protobuf.Duration{seconds: -315576000001}",
+                evalError: { errors: [{ message: "range" }] },
+              },
+              ast: "google.protobuf.Duration{\n  seconds:-315576000001^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n}^#*expr.Expr_StructExpr#",
+              checkedAst:
+                "google.protobuf.Duration{\n  seconds:-315576000001~int\n}~duration^google.protobuf.Duration",
+              type: "duration",
+            },
+            {
+              original: {
+                name: "nanos_over",
+                expr: "google.protobuf.Duration{nanos: 1000000000}",
+                evalError: { errors: [{ message: "range" }] },
+              },
+              ast: "google.protobuf.Duration{\n  nanos:1000000000^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n}^#*expr.Expr_StructExpr#",
+              checkedAst:
+                "google.protobuf.Duration{\n  nanos:1000000000~int\n}~duration^google.protobuf.Duration",
+              type: "duration",
+            },
+            {
+              original: {
+                name: "nanos_under",
+                expr: "google.protobuf.Duration{nanos: -1000000000}",
+                evalError: { errors: [{ message: "range" }] },
+              },
+              ast: "google.protobuf.Duration{\n  nanos:-1000000000^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n}^#*expr.Expr_StructExpr#",
+              checkedAst:
+                "google.protobuf.Duration{\n  nanos:-1000000000~int\n}~duration^google.protobuf.Duration",
+              type: "duration",
+            },
+            {
+              original: {
+                name: "positive_seconds_negative_nanos",
+                expr: "google.protobuf.Duration{seconds: 1, nanos: -1}",
+                evalError: { errors: [{ message: "sign" }] },
+              },
+              ast: "google.protobuf.Duration{\n  seconds:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n  nanos:-1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n}^#*expr.Expr_StructExpr#",
+              checkedAst:
+                "google.protobuf.Duration{\n  seconds:1~int,\n  nanos:-1~int\n}~duration^google.protobuf.Duration",
+              type: "duration",
+            },
+            {
+              original: {
+                name: "negative_seconds_positive_nanos",
+                expr: "google.protobuf.Duration{seconds: -1, nanos: 1}",
+                evalError: { errors: [{ message: "sign" }] },
+              },
+              ast: "google.protobuf.Duration{\n  seconds:-1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n  nanos:1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n}^#*expr.Expr_StructExpr#",
+              checkedAst:
+                "google.protobuf.Duration{\n  seconds:-1~int,\n  nanos:1~int\n}~duration^google.protobuf.Duration",
+              type: "duration",
+            },
           ],
         },
         {
@@ -31613,6 +36133,93 @@ export const tests: SerializedIncrementalTestSuite = {
               checkedAst:
                 'cel.expr.conformance.proto3.TestAllTypes{\n  single_value:timestamp(\n    "9999-12-31T23:59:59.999999999Z"~string\n  )~timestamp^string_to_timestamp\n}~cel.expr.conformance.proto3.TestAllTypes^cel.expr.conformance.proto3.TestAllTypes.single_value~dyn',
               type: "dyn",
+            },
+            {
+              original: {
+                name: "max_value",
+                expr: "google.protobuf.Timestamp{seconds: 253402300799, nanos: 999999999}",
+                value: {
+                  objectValue: {
+                    "@type": "type.googleapis.com/google.protobuf.Timestamp",
+                    value: "9999-12-31T23:59:59.999999999Z",
+                  },
+                },
+              },
+              ast: "google.protobuf.Timestamp{\n  seconds:253402300799^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n  nanos:999999999^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n}^#*expr.Expr_StructExpr#",
+              checkedAst:
+                "google.protobuf.Timestamp{\n  seconds:253402300799~int,\n  nanos:999999999~int\n}~timestamp^google.protobuf.Timestamp",
+              type: "timestamp",
+            },
+            {
+              original: {
+                name: "min_value",
+                expr: "google.protobuf.Timestamp{seconds: -62135596800, nanos: 0}",
+                value: {
+                  objectValue: {
+                    "@type": "type.googleapis.com/google.protobuf.Timestamp",
+                    value: "0001-01-01T00:00:00Z",
+                  },
+                },
+              },
+              ast: "google.protobuf.Timestamp{\n  seconds:-62135596800^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n  nanos:0^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n}^#*expr.Expr_StructExpr#",
+              checkedAst:
+                "google.protobuf.Timestamp{\n  seconds:-62135596800~int,\n  nanos:0~int\n}~timestamp^google.protobuf.Timestamp",
+              type: "timestamp",
+            },
+            {
+              original: {
+                name: "seconds_over",
+                expr: "google.protobuf.Timestamp{seconds: 253402300800}",
+                evalError: { errors: [{ message: "range" }] },
+              },
+              ast: "google.protobuf.Timestamp{\n  seconds:253402300800^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n}^#*expr.Expr_StructExpr#",
+              checkedAst:
+                "google.protobuf.Timestamp{\n  seconds:253402300800~int\n}~timestamp^google.protobuf.Timestamp",
+              type: "timestamp",
+            },
+            {
+              original: {
+                name: "seconds_under",
+                expr: "google.protobuf.Timestamp{seconds: -62135596801}",
+                evalError: { errors: [{ message: "range" }] },
+              },
+              ast: "google.protobuf.Timestamp{\n  seconds:-62135596801^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n}^#*expr.Expr_StructExpr#",
+              checkedAst:
+                "google.protobuf.Timestamp{\n  seconds:-62135596801~int\n}~timestamp^google.protobuf.Timestamp",
+              type: "timestamp",
+            },
+            {
+              original: {
+                name: "nanos_over",
+                expr: "google.protobuf.Timestamp{nanos: 1000000000}",
+                evalError: { errors: [{ message: "range" }] },
+              },
+              ast: "google.protobuf.Timestamp{\n  nanos:1000000000^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n}^#*expr.Expr_StructExpr#",
+              checkedAst:
+                "google.protobuf.Timestamp{\n  nanos:1000000000~int\n}~timestamp^google.protobuf.Timestamp",
+              type: "timestamp",
+            },
+            {
+              original: {
+                name: "nanos_under",
+                expr: "google.protobuf.Timestamp{nanos: -1}",
+                evalError: { errors: [{ message: "range" }] },
+              },
+              ast: "google.protobuf.Timestamp{\n  nanos:-1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n}^#*expr.Expr_StructExpr#",
+              checkedAst:
+                "google.protobuf.Timestamp{\n  nanos:-1~int\n}~timestamp^google.protobuf.Timestamp",
+              type: "timestamp",
+            },
+            {
+              original: {
+                name: "negative_seconds_negative_nanos",
+                expr: "google.protobuf.Timestamp{seconds: -1, nanos: -1}",
+                evalError: { errors: [{ message: "range" }] },
+              },
+              ast: "google.protobuf.Timestamp{\n  seconds:-1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#,\n  nanos:-1^#*expr.Constant_Int64Value#^#*expr.Expr_CreateStruct_Entry#\n}^#*expr.Expr_StructExpr#",
+              checkedAst:
+                "google.protobuf.Timestamp{\n  seconds:-1~int,\n  nanos:-1~int\n}~timestamp^google.protobuf.Timestamp",
+              type: "timestamp",
             },
           ],
         },
