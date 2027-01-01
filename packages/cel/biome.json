@@ -1,8 +1,9 @@
 {
-  "$schema": "https://biomejs.dev/schemas/1.9.4/schema.json",
+  "root": false,
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
   "extends": ["../../biome.base.json"],
   "formatter": {
-    "ignore": ["dist", "src/gen"]
+    "includes": ["**", "!**/dist/**", "!**/src/gen/**"]
   },
   "linter": {
     "rules": {

@@ -1,11 +1,13 @@
 {
-  "$schema": "https://biomejs.dev/schemas/1.9.4/schema.json",
+  "root": false,
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
   "extends": ["../../biome.base.json"],
   "files": {
-    "ignore": ["dist"],
+    "includes": ["!**/dist"],
     "maxSize": 2000000
   },
   "linter": {
+    "includes": ["**", "!**/src/testdata/conformance.ts"],
     "rules": {
       "suspicious": {
         "noApproximativeNumericConstant": "off"
