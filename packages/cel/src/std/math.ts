@@ -122,9 +122,7 @@ function safeModulo(type: NumType, l: bigint, r: bigint) {
 }
 
 type NumType =
-  | typeof CelScalar.INT
-  | typeof CelScalar.UINT
-  | typeof CelScalar.DOUBLE;
+  typeof CelScalar.INT | typeof CelScalar.UINT | typeof CelScalar.DOUBLE;
 
 const LIST = listType(CelScalar.DYN);
 

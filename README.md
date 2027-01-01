@@ -14,17 +14,12 @@ Let's evaluate a CEL expression that has the variable `name` and uses the string
 import { run } from "@bufbuild/cel";
 import { strings } from "@bufbuild/cel/ext";
 
-run(
-  `name.indexOf('taco') == 0`,
-  {name: "tacocat"},
-  {funcs: strings },
-); // true
+run(`name.indexOf('taco') == 0`, { name: "tacocat" }, { funcs: strings }); // true
 ```
 
 That's it!
 
 For an example of creating a reusable evaluator and more, refer to [example.ts](/packages/example/src/example.ts).
-
 
 ## Packages
 
@@ -35,11 +30,9 @@ For an example of creating a reusable evaluator and more, refer to [example.ts](
 - [@bufbuild/re2](https://www.npmjs.com/package/@bufbuild/re2):
   Provides an RE2-compatible regular expression engine.
 
-
 ## Status: Beta
 
 This project is in beta.
-
 
 ## Legal
 
